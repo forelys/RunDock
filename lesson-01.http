@@ -1,0 +1,37 @@
+@base = http://127.0.0.1:18080
+
+### 1. 创建工作区，保存服务返回的 ID
+POST {{base}}/workspaces
+
+> {% client.global.set("workspaceId", response.body.workspaceId); %}
+
+### 2. 逐条舍入。HTTP 200，报告中 passed 为 false
+POST {{base}}/workspaces/{{workspaceId}}/runs
+Content-Type: application/json
+
+{"requestId":"a","scenario":"ROUND_EACH"}
+
+> {% client.global.set("firstRun", response.body.runId); %}
+
+### 3. 模拟第一次响应丢失。仍用 a，runId 应保持不变
+POST {{base}}/workspaces/{{workspaceId}}/runs
+Content-Type: application/json
+
+{"requestId":"a","scenario":"ROUND_EACH"}
+
+> {% client.test("retry", function () { client.assert(response.body.runId === client.global.get("firstRun")); }); %}
+
+### 4. 复用 a 却更改输入，预期 HTTP 409
+POST {{base}}/workspaces/{{workspaceId}}/runs
+Content-Type: application/json
+
+{"requestId":"a","scenario":"BALANCE_LAST"}
+
+### 5. 新一轮复测改用 b，第三项补差，报告中 passed 为 true
+POST {{base}}/workspaces/{{workspaceId}}/runs
+Content-Type: application/json
+
+{"requestId":"b","scenario":"BALANCE_LAST"}
+
+### 6. 只有 a 和 b 两条记录
+GET {{base}}/workspaces/{{workspaceId}}/runs

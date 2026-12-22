@@ -1,0 +1,27 @@
+package dev.serink.rundock;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Component;
+
+import static java.math.BigDecimal.valueOf;
+
+/** 只运行内置的两种分摊算法，不接收代码、命令或宿主机路径。 */
+@Component
+class LocalTestRunner implements TestRunner {
+    @Override
+    public Report execute(UUID workspaceId, Scenario scenario) {
+        var total = new BigDecimal("0.10");
+        var share = total.divide(valueOf(3), 2, RoundingMode.HALF_UP);
+        var last = switch (scenario) {
+            case ROUND_EACH -> share;
+            case BALANCE_LAST -> total.subtract(share).subtract(share);
+        };
+        var amounts = List.of(share, share, last);
+        var actual = amounts.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new Report(amounts, total, actual);
+    }
+}

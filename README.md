@@ -1,0 +1,65 @@
+# RunDock · 第 1 课
+
+这一课要回答一个问题。**第一次请求没有收到响应，客户端重新提交，服务端应该再跑一次测试吗？**
+
+现在的 RunDock 是一个本地 Spring Boot 教学工程。工作区和运行记录保存在内存中，执行器只跑两个内置 Java 样例。关闭应用后记录消失。此版本没有容器隔离、文件工作区、数据库和模型调用，不提供任意代码执行。
+
+## 先跑一次
+
+使用 JDK 21 和 Maven 3.9，在当前目录打开 PowerShell。也可以在 IDEA 里打开本目录的 pom.xml，运行 RunDockApplication。
+
+```powershell
+mvn.cmd package
+java.exe -jar target/rundock-0.1.0-SNAPSHOT.jar
+```
+
+应用只监听本机 127.0.0.1，默认端口 18080。保持它运行，在同一目录打开第二个终端。
+
+```powershell
+.\demo.ps1
+```
+
+也可以在支持 HTTP Client 的 IDE 里逐段运行 [lesson-01.http](lesson-01.http)。脚本每次都新建工作区。两个演示方式选一个就够了。调试完在启动应用的终端按 Ctrl+C。
+
+## 先猜结果，再看报告
+
+把 0.10 元分给三个资源。ROUND_EACH 把每份舍入到分，得到 0.03、0.03、0.03。BALANCE_LAST 把前两项从总额中扣掉，最后一项拿到 0.04。我们只检查合计是否等于 0.10。
+
+| 第几次提交 | requestId | scenario | 预期 | 工作区历史条数 |
+| --- | --- | --- | --- | --- |
+| 1 | a | ROUND_EACH | HTTP 200，实际 0.09，断言失败 | 1 |
+| 2 | a | ROUND_EACH | 仍是第一次的 runId，返回原报告 | 1 |
+| 3 | a | BALANCE_LAST | HTTP 409，同一请求标识下输入冲突 | 1 |
+| 4 | b | BALANCE_LAST | 新 runId，实际 0.10，断言通过 | 2 |
+
+第一个反直觉点是 HTTP 200 和 passed=false 可以同时成立。服务成功跑完了一个能暴露业务错误的用例。以后 Agent 如果只看 HTTP 状态码，就会把错误的分摊实现判断为正确。
+
+第二个反直觉点是，客户端如果收不到第一次响应，也拿不到服务端生成的 runId。所以用于识别重试的 requestId 必须在第一次发出请求前就由客户端确定。换一轮复测时，即便输入相同，也可以提交新标识。
+
+## 只追这条调用链
+
+1. [WorkspaceController](src/main/java/dev/serink/rundock/WorkspaceController.java) 把 HTTP 请求映射到工作区。workspaceId 确定在哪组历史记录中查找。不同工作区都可以使用 a。
+2. [Workspace.submit](src/main/java/dev/serink/rundock/Workspace.java) 判断同一个 requestId 是否已存在。只允许一个枚举参数，所以直接比较 scenario 即可。遇到相同输入返回旧结果，遇到冲突返回 409，只有首次提交才调用执行器。
+3. [TestRunner](src/main/java/dev/serink/rundock/TestRunner.java) 规定执行器的输入与结果。[LocalTestRunner](src/main/java/dev/serink/rundock/LocalTestRunner.java) 做两种分摊计算。以后可替换具体执行器，复用请求语义和测试。
+
+在 IDEA 里给 Workspace.submit 的 runs.get、runner.execute、runs.put 打断点。按顺序提交四次，预期查重四次、执行两次、写入两次。也可以直接调试 [接口测试](src/test/java/dev/serink/rundock/WorkspaceApiTest.java) 的第一个用例，省去手动发请求。
+
+## 为什么只用 ConcurrentHashMap 还不够
+
+最外层的 Map 负责按 ID 找到工作区。假设同一个工作区内只有各自独立的线程安全 get 和 put，两条线程仍然可能先后查到空值，各自执行一次，然后把结果写到同一个键下。最后历史里只有一条记录，执行成本却已经发生两次。
+
+本课采用每个 Workspace 对象一把锁，覆盖查重、执行、保存三个步骤。不同工作区使用不同的锁。这里有意让同一个工作区串行执行，因为测试以后可能会修改同一份文件。
+
+[并发测试](src/test/java/dev/serink/rundock/WorkspaceTest.java) 让 12 个线程在屏障处集合，再一同提交。除了比较返回结果，还对执行器计数。可以用下面的命令单独跑它。
+
+```powershell
+mvn.cmd "-Dtest=WorkspaceTest" test
+```
+
+## 本课边界与练习
+
+当前加锁方式只适合进程内短任务。假设执行器等待容器 30 秒，查询同一个工作区的 history 也要等锁。进程重启、执行器在写入报告前抛出异常时，内存表也无法判断之前究竟有没有执行。现在不承诺跨故障只执行一次。服务仅用于本地短时实验，暂未加入历史清理与容量上限。
+
+练习：在第 5 个请求后，保留 BALANCE_LAST，把 requestId 改成 c。预期结果是第三条记录、第三个 runId、断言仍通过。试着解释用输入内容本身做唯一键会有什么问题。
+
+下一课可以先用一个故意等待的执行器，复现查询阻塞。把“登记执行中”和“保存结果”留在短临界区，耗时执行移到锁外。改动时既要防止同一个请求重复执行，又要避免不同请求同时写同一个工作区。这个问题在接 Docker 前就能用本地测试验证。
