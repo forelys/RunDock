@@ -15,6 +15,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class WorkspaceTest {
     @Test
+    void sameInputWithANewRequestIdRunsAgain() {
+        var executions = new AtomicInteger();
+        var workspace = new Workspace(UUID.randomUUID(), (id, scenario) -> {
+            executions.incrementAndGet();
+            return new LocalTestRunner().execute(id, scenario);
+        });
+
+        var first = workspace.submit("a", ROUND_EACH);
+        var retest = workspace.submit("b", ROUND_EACH);
+
+        assertThat(retest.runId()).isNotEqualTo(first.runId());
+        assertThat(retest.report()).isEqualTo(first.report());
+        assertThat(executions.get()).isEqualTo(2);
+        assertThat(workspace.history()).containsExactly(first, retest);
+    }
+
+    @Test
     void simultaneousRetriesInvokeRunnerOnlyOnce() throws Exception {
         var executions = new AtomicInteger();
         var workspace = new Workspace(UUID.randomUUID(), (id, scenario) -> {

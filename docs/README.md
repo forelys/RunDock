@@ -1,0 +1,22 @@
+# RunDock 接续索引
+
+从这里恢复工程上下文。只维护一份当前进度，历史变更通过 Git 查找。接手时先看 `git status -sb` 与 `git log -3 --oneline`，有未提交修改时先确认它们属于哪一步。
+
+## 当前进度
+
+- **已实现**　JDK 21、Spring Boot、内存工作区、同步执行两个内置分摊样例。支持创建工作区、提交与查询历史。服务重启后记录消失。
+- **下一步**　打开 [002 慢任务与历史查询](specs/002-history.md)，在 [WorkspaceTest](../src/test/java/dev/serink/rundock/WorkspaceTest.java) 先写可控阻塞用例。看清失败原因后再选锁方案。
+- **边界**　当前步骤只需本地 JDK 与 Maven。尚未接入 Docker、MySQL 或模型，预热池和重启恢复属于后续设计。
+
+## 按问题查找
+
+| 问题 | 入口 |
+| --- | --- |
+| 如何启动、调试和复现 HTTP 演示？ | [第一课](../README.md) · [分步请求](../lesson-01.http) · [演示脚本](../demo.ps1) |
+| 重试、冲突、复测如何区分？ | [001 工作区与幂等，已实现](specs/001-workspace.md) · [接口测试](../src/test/java/dev/serink/rundock/WorkspaceApiTest.java) |
+| 为什么慢任务会阻塞查询？ | [002 查询可用性，草案](specs/002-history.md) · [Workspace](../src/main/java/dev/serink/rundock/Workspace.java) |
+| 如何新增需求、提交和交接？ | [协作约定](../AGENTS.md) |
+
+## 验证与追溯
+
+在仓库根目录运行 `mvn.cmd test`，只看工作区逻辑可运行 `mvn.cmd "-Dtest=WorkspaceTest" test`。用 `git log --oneline -- docs/specs/001-workspace.md` 查规格变更，再用 `git show <提交号>` 看同一次提交里的测试或实现。现场运行结果以本次测试为准。
