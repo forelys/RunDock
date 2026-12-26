@@ -5,19 +5,18 @@
 ## 当前进度
 
 - **已实现**　JDK 21、Spring Boot、内存工作区、同步执行两个内置分摊样例。支持创建工作区、提交与查询历史。服务重启后记录消失。
-- **暂停点**　[002 慢任务与历史查询](specs/002-history.md) 只有草案。阻塞用例尚未编写，未观察到测试失败，锁方案未定。
+- **已验收**　[002 慢任务与历史查询](specs/002-history.md) 已拆分工作区锁和记录锁。慢执行期间能读已完成历史，同区提交保持串行。8 个测试通过。
 - **边界**　Linux 虚拟机已独立通过 Docker 环境测试。Java 服务尚未接入 Docker、MySQL 或 Pi。重启恢复、预热与评测均为设计，002 不引入这些依赖。
 
-## 下一步只做 002
+## 下一步 · 确定最小容器执行器的连接方式
 
-1. 对照 [Workspace](../src/main/java/dev/serink/rundock/Workspace.java) 的 `submit` 和 `history`，在 [WorkspaceTest](../src/test/java/dev/serink/rundock/WorkspaceTest.java) 先写 `historyReturnsWhileAnotherRunIsBlocked`。A 已完成，B 停在执行器内。放行 B 前，查询必须返回且只有 A。
-2. **先写再跑**。在 `rundock` 仓库根目录运行下方命令。确认查询线程已经启动，失败原因是读历史等待超时。
+1. 按[路线第 1 步](roadmap.md)复查[环境记录](environment.md)，对照 [TestRunner](../src/main/java/dev/serink/rundock/TestRunner.java) 的输入输出。先在仓库根目录复跑本地基线。
 
    ```powershell
-   mvn.cmd "-Dtest=WorkspaceTest#historyReturnsWhileAnotherRunIsBlocked" test
+   mvn.cmd "-Dtest=WorkspaceTest" test
    ```
 
-3. 对比只读快照与分开加锁，保留同步提交。按 002 验证重试、同区串行和异常退出，回归 001。把取舍和结果写回规格，再更新本节。
+2. 连接方案未定。先写 `docs/specs/003-container-runner.md`，明确 Java 如何调用虚拟机内 Docker、固定样例如何返回结果、执行失败如何识别。新用例尚未编写，先写再跑。本步不接 MySQL 或 Pi。
 
 ## 按问题查找
 
