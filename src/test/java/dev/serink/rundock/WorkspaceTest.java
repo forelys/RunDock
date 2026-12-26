@@ -17,6 +17,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class WorkspaceTest {
+    @Test
+    void uncertainCleanupBlocksSubmissionsButAllowsReleaseRetry() {
+        var attempts = new AtomicInteger();
+        var workspace = new Workspace(UUID.randomUUID(), new TestRunner() {
+            public Report execute(UUID id, Scenario scenario) {
+                throw new AssertionError("closed workspace executed");
+            }
+
+            public void release(UUID id) {
+                if (attempts.incrementAndGet() == 1) throw new Unavailable("lost response");
+            }
+        });
+        assertThatThrownBy(workspace::release).isInstanceOf(TestRunner.Unavailable.class);
+        assertThatThrownBy(() -> workspace.submit("a", ROUND_EACH)).isInstanceOf(Workspace.Released.class);
+        workspace.release();
+        workspace.release();
+        assertThat(attempts.get()).isEqualTo(2);
+    }
+
     private static final class BlockingRunner implements TestRunner {
         final CountDownLatch entered = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);

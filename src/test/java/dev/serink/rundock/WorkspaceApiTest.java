@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -39,6 +40,21 @@ class WorkspaceApiTest {
 
     private JsonNode body(ResultActions result) throws Exception {
         return json.readTree(result.andReturn().getResponse().getContentAsByteArray());
+    }
+
+    @Test
+    void processFailureHasNoStaleReportAndReleasePreservesHistory() throws Exception {
+        String id = create();
+        submit(id, "a", "BALANCE_LAST").andExpect(status().isOk());
+        var failure = body(submit(id, "b", "EXIT_7").andExpect(status().isOk())
+                .andExpect(jsonPath("$.exitCode").value(7)));
+        assertThat(failure.path("report").isNull()).isTrue();
+        assertThat(body(submit(id, "b", "EXIT_7"))).isEqualTo(failure);
+        submit(id, "c", "ROUND_EACH").andExpect(jsonPath("$.exitCode").value(0));
+        mvc.perform(delete("/workspaces/{id}", id)).andExpect(status().isNoContent());
+        mvc.perform(delete("/workspaces/{id}", id)).andExpect(status().isNoContent());
+        submit(id, "d", "ROUND_EACH").andExpect(status().isGone());
+        mvc.perform(get("/workspaces/{id}/runs", id)).andExpect(jsonPath("$.length()").value(3));
     }
 
     @Test

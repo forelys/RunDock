@@ -4,11 +4,20 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
-/** 执行器只负责跑一次用例。是否需要执行，由工作区判断。 */
+/** 生命周期由工作区驱动。本地样例无需分配资源。 */
 public interface TestRunner {
-    enum Scenario { ROUND_EACH, BALANCE_LAST }
+    enum Scenario { ROUND_EACH, BALANCE_LAST, EXIT_7 }
 
-    record Report(List<BigDecimal> amounts, BigDecimal expected, BigDecimal actual) {
+    final class SampleExited extends RuntimeException {}
+    final class Unavailable extends RuntimeException {
+        Unavailable(String stage) { super(stage); }
+    }
+
+    default void open(UUID workspaceId) {}
+    default void release(UUID workspaceId) {}
+
+    record Report(List<BigDecimal> amounts, BigDecimal expected, BigDecimal actual,
+                  BigDecimal previousActual) {
         public Report {
             amounts = List.copyOf(amounts);
         }

@@ -6,11 +6,13 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
+import org.springframework.context.annotation.Profile;
 
 import static java.math.BigDecimal.valueOf;
 
 /** 只运行内置的两种分摊算法，不接收代码、命令或宿主机路径。 */
 @Component
+@Profile("!docker")
 class LocalTestRunner implements TestRunner {
     @Override
     public Report execute(UUID workspaceId, Scenario scenario) {
@@ -19,9 +21,10 @@ class LocalTestRunner implements TestRunner {
         var last = switch (scenario) {
             case ROUND_EACH -> share;
             case BALANCE_LAST -> total.subtract(share).subtract(share);
+            case EXIT_7 -> throw new SampleExited();
         };
         var amounts = List.of(share, share, last);
         var actual = amounts.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new Report(amounts, total, actual);
+        return new Report(amounts, total, actual, null);
     }
 }

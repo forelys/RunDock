@@ -9,6 +9,7 @@ import dev.serink.rundock.TestRunner.Scenario;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -51,6 +52,22 @@ class WorkspaceController {
     @GetMapping("/{id}/runs")
     List<Workspace.Run> history(@PathVariable UUID id) {
         return find(id).history();
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void release(@PathVariable UUID id) {
+        find(id).release();
+    }
+
+    @ExceptionHandler(Workspace.Released.class)
+    ProblemDetail released() {
+        return ProblemDetail.forStatus(HttpStatus.GONE);
+    }
+
+    @ExceptionHandler(TestRunner.Unavailable.class)
+    ProblemDetail unavailable(TestRunner.Unavailable error) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, error.getMessage());
     }
 
     private Workspace find(UUID id) {

@@ -33,6 +33,10 @@ Get-Content -Raw -Encoding UTF8 .\scripts\check-docker.sh | ssh.exe user@vm-host
 
 本次拉取的镜像摘要为 `python@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc`。标签会更新，复测差异时先核对镜像。测试结束时虚拟机根分区可用空间约 4.5 GiB，大量构建或预热实验前应重新检查。
 
+## 2026-12-26 Java 联调
+
+Windows JDK 21 通过 JSch 0.2.26 校验 SSH 主机密钥，在原 Ubuntu 虚拟机以普通用户执行 Docker CLI。使用缓存镜像，未开放 Docker TCP 端口。真实 HTTP 集成测试通过，复跑步骤和边界见 [003](specs/003-container-runner.md)。仅验证固定样例。
+
 ## 从实验得到的设计约束
 
 把工作区寿命与单次测试进程寿命分开。容器主进程在运行时，一次 docker exec 失败仍可保留前一次的文件。销毁工作区才丢弃临时文件。Java 接入时应分别记录执行的退出结果与工作区的可用状态。这里只验证了正常生命周期和指定进程退出，不覆盖重启恢复、任意不可信代码隔离或跨网络调用故障。

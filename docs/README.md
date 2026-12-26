@@ -4,21 +4,17 @@
 
 ## 当前进度
 
-- **已实现**　JDK 21、Spring Boot、内存工作区、同步执行两个内置分摊样例。支持创建工作区、提交与查询历史。服务重启后记录消失。
-- **已验收**　[002 慢任务与历史查询](specs/002-history.md) 已拆分工作区锁和记录锁。慢执行期间能读已完成历史，同区提交保持串行。8 个测试通过。
-- **边界**　Linux 虚拟机已独立通过 Docker 环境测试。Java 服务尚未接入 Docker、MySQL 或 Pi。重启恢复、预热与评测均为设计，002 不引入这些依赖。
+- **已验收**　[003 容器执行与释放](specs/003-container-runner.md) 已通过真实 HTTP → SSH → Docker 联调。固定样例在同一容器保留文件，进程退出 7 无报告，释放后查无容器。默认仍用本地执行器。[002](specs/002-history.md) 的同区串行和历史查询保持有效。
+- **验证**　首次含容器的打包 10 项全过。追加清理重试、输出超限测试后，默认 11 项通过，1 项容器测试按配置跳过。
+- **边界**　内存历史，容器固定 300 秒兜底。无续期、主动取消、重启恢复、MySQL 或 Pi。SSH 失败后的执行状态未知。
 
-## 下一步 · 003 从 Java 提交到容器执行、结果查询与释放
+## 下一步 · 004 一次性验证与多轮保留
 
-执行节奏见[工程约定](../AGENTS.md#开发节奏)。先确定连接方式，再用固定样例打通 Java 调用、容器执行、报告查询和释放。验证同区多轮保留文件、单次进程异常后工作区仍可用、释放后新环境读不到旧报告。记录可复跑命令和实际观察。
+按[工程节奏](../AGENTS.md#开发节奏)与[路线第 1 步](roadmap.md)先复跑基线，再写 `docs/specs/004-workspace-lifetime.md`，从 [WorkspaceTest](../src/test/java/dev/serink/rundock/WorkspaceTest.java) 和 [Workspace](../src/main/java/dev/serink/rundock/Workspace.java) 入手。新用例尚未编写。先验证一次性执行失败也清理、同请求重试仍可取回结果，再对照多轮保留、续期与过期，使用可控时钟验证轮询不会续期。最终回到真实容器核实资源。
 
-1. 按[路线第 1 步](roadmap.md)复查[环境记录](environment.md)，对照 [TestRunner](../src/main/java/dev/serink/rundock/TestRunner.java) 的输入输出。先在仓库根目录复跑本地基线。
-
-   ```powershell
-   mvn.cmd "-Dtest=WorkspaceTest" test
-   ```
-
-2. 连接方案未定。先写 `docs/specs/003-container-runner.md`，明确 Java 如何调用虚拟机内 Docker、固定样例如何返回结果、执行失败如何识别。新用例尚未编写，先写再跑。本步不接 MySQL 或 Pi。
+```powershell
+mvn.cmd "-Dtest=WorkspaceTest" test
+```
 
 ## 按问题查找
 
