@@ -43,6 +43,19 @@ class WorkspaceApiTest {
     }
 
     @Test
+    void singleUseReplaysFailureButRefusesNewRuns() throws Exception {
+        String id = body(mvc.perform(post("/workspaces?mode=ONCE")).andExpect(status().isCreated()))
+                .get("workspaceId").asText();
+        var first = body(submit(id, "a", "EXIT_7").andExpect(status().isOk()));
+        submit(id, "b", "ROUND_EACH").andExpect(status().isGone());
+        assertThat(body(submit(id, "a", "EXIT_7"))).isEqualTo(first);
+        submit(id, "a", "ROUND_EACH").andExpect(status().isConflict());
+        mvc.perform(get("/workspaces/{id}", id)).andExpect(jsonPath("$.state").value("RELEASED"));
+        mvc.perform(post("/workspaces/{id}/renew", id)).andExpect(status().isGone());
+        mvc.perform(post("/workspaces?mode=unknown")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void processFailureHasNoStaleReportAndReleasePreservesHistory() throws Exception {
         String id = create();
         submit(id, "a", "BALANCE_LAST").andExpect(status().isOk());

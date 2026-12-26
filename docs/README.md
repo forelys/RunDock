@@ -4,16 +4,15 @@
 
 ## 当前进度
 
-- **已验收**　[003 容器执行与释放](specs/003-container-runner.md) 已通过真实 HTTP → SSH → Docker 联调。固定样例在同一容器保留文件，进程退出 7 无报告，释放后查无容器。默认仍用本地执行器。[002](specs/002-history.md) 的同区串行和历史查询保持有效。
-- **验证**　首次含容器的打包 10 项全过。追加清理重试、输出超限测试后，默认 11 项通过，1 项容器测试按配置跳过。
-- **边界**　内存历史，容器固定 300 秒兜底。无续期、主动取消、重启恢复、MySQL 或 Pi。SSH 失败后的执行状态未知。
+- **已验收**　[004 一次性验证与多轮保留](specs/004-workspace-lifetime.md) 覆盖单次失败回收与重放、多轮续期、到期拒绝与扫描回收。含 3 项真实 Docker 联调的打包共 21 项通过。测试时钟推进租期，真实调度器清理并核实资源。默认本地执行器，Docker 配置见 [003](specs/003-container-runner.md)。
+- **边界**　单机内存记录，同区同步执行，最长寿命到达时运行中的任务等退出后再清理。未实现主动停止、重启核对、MySQL 或 Pi。固定样例不能代表 Agent 实际修复。
 
-## 下一步 · 004 一次性验证与多轮保留
+## 下一步 · 005 持久化执行记录与领取
 
-按[工程节奏](../AGENTS.md#开发节奏)与[路线第 1 步](roadmap.md)先复跑基线，再写 `docs/specs/004-workspace-lifetime.md`，从 [WorkspaceTest](../src/test/java/dev/serink/rundock/WorkspaceTest.java) 和 [Workspace](../src/main/java/dev/serink/rundock/Workspace.java) 入手。新用例尚未编写。先验证一次性执行失败也清理、同请求重试仍可取回结果，再对照多轮保留、续期与过期，使用可控时钟验证轮询不会续期。最终回到真实容器核实资源。
+按[路线第 2 步](roadmap.md)进入 A 前，先复跑基线，查[环境记录](environment.md)并验证 MySQL 服务与隔离测试库可用性。先写 `docs/specs/005-execution-claim.md`，约定同步接口如何迁移、提交响应、运行中重试、历史可见性。用两个线程竞争同一执行记录验证只有一个能领取，数据库事务不跨容器执行。规格和测试尚未编写。
 
 ```powershell
-mvn.cmd "-Dtest=WorkspaceTest" test
+mvn.cmd "-Dtest=WorkspaceLifetimeTest,WorkspaceApiTest" test
 ```
 
 ## 按问题查找

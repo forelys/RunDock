@@ -1,5 +1,7 @@
 package dev.serink.rundock;
 
+import java.time.Instant;
+import java.time.InstantSource;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,8 +14,18 @@ final class Workspace {
     record Run(UUID runId, String requestId, Scenario scenario, int exitCode, Report report) {}
 
     static final class Released extends RuntimeException {}
-    private boolean closed;
-    private boolean cleaned;
+    enum Mode { MULTI, ONCE }
+    enum State { READY, RUNNING, EXPIRED, CLEANING, RELEASED }
+    record Status(Mode mode, State state, Instant expiresAt, Instant maxUntil, long version) {
+        boolean due(Instant now) {
+            return state == State.READY && !now.isBefore(expiresAt);
+        }
+    }
+
+    private final InstantSource clock;
+    private final Mode mode;
+    private final Instant maxUntil;
+    private volatile Status current;
 
     static final class RequestConflict extends RuntimeException {}
 
@@ -22,23 +34,64 @@ final class Workspace {
     private final Map<String, Run> runs = new LinkedHashMap<>();
 
     Workspace(UUID id, TestRunner runner) {
+        this(id, runner, Mode.MULTI, InstantSource.system());
+    }
+
+    Workspace(UUID id, TestRunner runner, Mode mode, InstantSource clock) {
         this.id = id;
         this.runner = runner;
+        this.mode = mode;
+        this.clock = clock;
+        maxUntil = clock.instant().plusSeconds(240);
         runner.open(id);
+        ready();
+    }
+
+    private void ready() {
+        Instant idle = clock.instant().plusSeconds(60);
+        transition(State.READY, idle.isBefore(maxUntil) ? idle : maxUntil);
+    }
+
+    private void transition(State state, Instant expiresAt) {
+        current = new Status(mode, state, expiresAt, maxUntil, current == null ? 1 : current.version() + 1);
+    }
+
+    // 查询只读不可变快照，不等待执行或远程清理。过期判断不依赖扫描周期。
+    Status status() {
+        Status s = current;
+        return s.due(clock.instant())
+                ? new Status(mode, State.EXPIRED, s.expiresAt(), maxUntil, s.version()) : s;
+    }
+
+    synchronized Status renew() {
+        if (status().state() != State.READY) throw new Released();
+        if (mode == Mode.ONCE) throw new SingleUse();
+        ready();
+        return current;
+    }
+
+    static final class SingleUse extends RuntimeException {}
+
+    void reap(Status observed) {
+        if (observed.state() != State.CLEANING && !observed.due(clock.instant())
+                && observed.state() != State.EXPIRED) return;
+        synchronized (this) {
+            if (observed.version() != current.version()) return;
+            if (current.state() == State.CLEANING || current.due(clock.instant())) release();
+        }
     }
 
     synchronized void release() {
         // 清理结果未知时仍然拒绝新执行，但允许重试清理。
-        closed = true;
-        if (!cleaned) {
-            runner.release(id);
-            cleaned = true;
-        }
+        if (current.state() == State.RELEASED) return;
+        transition(State.CLEANING, null);
+        runner.release(id);
+        transition(State.RELEASED, null);
     }
 
     // 同区提交串行。锁顺序为工作区 → runs，执行器运行期间不持有记录锁。
     synchronized Run submit(String requestId, Scenario scenario) {
-        if (closed) throw new Released();
+        if (mode == Mode.MULTI && status().state() != State.READY) throw new Released();
         Run previous;
         synchronized (runs) {
             previous = runs.get(requestId);
@@ -50,6 +103,30 @@ final class Workspace {
             return previous;
         }
 
+        if (status().state() != State.READY) throw new Released();
+        Instant priorDeadline = current.expiresAt();
+        transition(State.RUNNING, null);
+        Run result;
+        try {
+            result = execute(requestId, scenario);
+        } catch (RuntimeException executionError) {
+            if (mode == Mode.ONCE) {
+                try {
+                    release();
+                } catch (RuntimeException cleanupError) {
+                    executionError.addSuppressed(cleanupError);
+                }
+            } else {
+                transition(State.READY, priorDeadline);
+            }
+            throw executionError;
+        }
+        if (mode == Mode.ONCE || !clock.instant().isBefore(maxUntil)) release();
+        else ready();
+        return result;
+    }
+
+    private Run execute(String requestId, Scenario scenario) {
         Run run;
         try {
             Report report = runner.execute(id, scenario);

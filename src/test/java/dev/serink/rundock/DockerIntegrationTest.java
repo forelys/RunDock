@@ -1,6 +1,10 @@
 package dev.serink.rundock;
 
+import java.time.Instant;
+import java.time.InstantSource;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.TimeUnit;
 import java.util.UUID;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -10,18 +14,39 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 @EnabledIfEnvironmentVariable(named = "RUNDOCK_INTEGRATION", matches = "true")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("docker")
 class DockerIntegrationTest {
+    static class TestClock implements InstantSource {
+        final AtomicReference<Instant> now = new AtomicReference<>(Instant.now());
+        public Instant instant() { return now.get(); }
+        void advance(int seconds) { now.updateAndGet(t -> t.plusSeconds(seconds)); }
+    }
+
+    @TestConfiguration
+    static class Config {
+        @Bean @Primary
+        TestClock testClock() { return new TestClock(); }
+    }
+
+    @Autowired TestClock clock;
     @Autowired TestRestTemplate http;
     @Autowired DockerTestRunner docker;
 
     UUID create() {
-        var response = http.postForEntity("/workspaces", null, JsonNode.class);
+        return create("");
+    }
+
+    UUID create(String query) {
+        var response = http.postForEntity("/workspaces" + query, null, JsonNode.class);
         assertThat(response.getStatusCode().value()).as(response.toString()).isEqualTo(201);
         return UUID.fromString(response.getBody().path("workspaceId").asText());
     }
@@ -31,6 +56,42 @@ class DockerIntegrationTest {
                 Map.of("requestId", key, "scenario", scenario), JsonNode.class, id);
         assertThat(response.getStatusCode().value()).as(response.toString()).isEqualTo(200);
         return response.getBody();
+    }
+
+    @Test
+    void failedSingleUseIsRemovedBeforeReplay() {
+        UUID id = create("?mode=ONCE");
+        try {
+            var failure = run(id, "a", "EXIT_7");
+            assertThat(failure.path("exitCode").asInt()).isEqualTo(7);
+            assertThat(docker.exists(id)).isFalse();
+            assertThat(run(id, "a", "EXIT_7")).isEqualTo(failure);
+            assertThat(docker.exists(id)).isFalse();
+        } finally {
+            http.delete("/workspaces/{id}", id);
+        }
+    }
+
+    @Test
+    void renewedContainerSurvivesOriginalDeadlineThenExpiresAutomatically() {
+        UUID id = create();
+        try {
+            run(id, "a", "ROUND_EACH");
+            clock.advance(50);
+            var renew = http.postForEntity("/workspaces/{id}/renew", null, JsonNode.class, id);
+            assertThat(renew.getStatusCode().value()).isEqualTo(200);
+            clock.advance(11);
+            var second = run(id, "b", "BALANCE_LAST");
+            assertThat(second.at("/report/previousActual").decimalValue()).isEqualByComparingTo("0.09");
+            clock.advance(60);
+            await().atMost(40, TimeUnit.SECONDS).until(() ->
+                    http.getForObject("/workspaces/{id}", JsonNode.class, id).path("state").asText().equals("RELEASED"));
+            assertThat(docker.exists(id)).isFalse();
+            assertThat(http.postForEntity("/workspaces/{id}/renew", null, JsonNode.class, id)
+                    .getStatusCode().value()).isEqualTo(410);
+        } finally {
+            http.delete("/workspaces/{id}", id);
+        }
     }
 
     @Test
