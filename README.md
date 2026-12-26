@@ -2,21 +2,29 @@
 
 [进度、规格与下一步](docs/README.md) · [开发路线与模块边界](docs/roadmap.md) · [Git 与测试协作约定](AGENTS.md)
 
-这一课要回答一个问题。**第一次请求没有收到响应，客户端重新提交，服务端应该再跑一次测试吗？**
+RunDock 是面向编程 Agent 的单机工作区实验项目。用一道金额分摊练习验证三个问题。重复提交会不会重复执行？取消返回时进程是否已经消失？重启后如何找到正确的容器，并区分旧报告和本轮结果？
 
-默认使用本地 Java 执行器，支持两种分摊算法和 EXIT_7 退出样例。使用 [Docker 模式](docs/specs/003-container-runner.md) 可在 Linux 容器内运行固定 Python 样例并跨轮保留文件。默认同步模式的记录保存在内存。启用 [MySQL 异步模式](docs/specs/005-execution-claim.md) 后执行记录持久化，工作区仍在内存。暂未接入模型，不接受任意代码。
+```text
+Pi + 本机 Ollama → 四个任务工具 → Spring Boot API
+                                   ├─ MySQL 执行记录、租期、源码版本
+                                   └─ SSH → Docker → Python 运行与复测
+冻结结果 → 删除原环境 → 新容器独立判分
+```
 
-在 Windows 上安装 MySQL 并将 bin 加入 PATH 后，先运行 `mvn.cmd package` 缓存依赖，再用 PowerShell 7 运行 `.\scripts\test-mysql.ps1`。脚本在独立临时库验证并发领取与重试，结束后清理临时库。下方教学演示使用默认同步模式。
+仅限个人受控环境。Pi 和工具适配器运行在宿主机上。服务接受固定样例与受限的末项表达式，未开放通用命令执行或任意仓库写入。不要将管理接口暴露到公网。
 
-默认多轮工作区空闲 60 秒后过期，最长 240 秒。启动后运行 `.\scripts\demo-lifetime.ps1` 可演示一次性失败重放和多轮续期。接口、过期竞争与复跑步骤见 [004 工作区生命周期](docs/specs/004-workspace-lifetime.md)。
+| Spring 配置 | 可复现的场景 | 入口 |
+| --- | --- | --- |
+| 默认 | Java 同步执行、重试、历史查询、一次性与多轮工作区 | 下方快速上手、[生命周期](docs/specs/004-workspace-lifetime.md) |
+| docker | 真实容器、跨轮文件、异常退出与释放 | [连接与资源限制](docs/specs/003-container-runner.md) |
+| mysql | 异步领取、运行中重试、取消与超时竞争 | [隔离测试库](docs/specs/005-execution-claim.md)、[停止竞争](docs/specs/006-stop-race.md) |
+| mysql,docker | 按归属重启核对、限额、按版本修复与验收 | [故障实验](docs/specs/007-reconcile.md)、[修改契约](docs/specs/009-versioned-edit.md)、[容量](docs/specs/012-capacity.md) |
 
-异步取消演示使用 `.\scripts\demo-cancel.ps1`，需要 mysql 配置。运行中取消将销毁整个工作区，包括其中的临时文件。见 [006 停止竞争](docs/specs/006-stop-race.md)。
+联合模式需独占数据库且连接同一 Docker 守护进程。对于确认归属的过期或未决环境，启动时可能执行清理。旧数据库先核对 009 的迁移说明。多轮工作区默认空闲 60 秒，最长 240 秒。运行中取消会销毁整个工作区，丢弃临时文件。
 
-同时启用 mysql,docker 时，启动会按数据库创建意图和容器标签进行[重启核对](docs/specs/007-reconcile.md)。必须独占数据库，连接同一 Docker 主机。已过期或执行状态不明的已确认归属容器会被清理。
+**实验记录**　[60 项复用与预热实验](docs/specs/008-reuse-benchmark.md) · [Pi 真实修复轨迹](docs/specs/010-pi.md) · [旧报告误判与追加核验](docs/specs/011-feedback.md)
 
-受控练习可通过 [009 源码与版本接口](docs/specs/009-versioned-edit.md) 修改末项表达式并按版本测试。旧库升级前先检查该文档的列迁移说明。[复用与预热实验](docs/specs/008-reuse-benchmark.md) 另行运行。
-
-[Pi 本机评测](docs/specs/010-pi.md) 使用 Ollama 和四个受限任务工具。真实会话轨迹、模型自报与独立验收分开记录。
+在 Windows 安装 MySQL 并把 bin 加入 PATH 后，先运行 `mvn.cmd package` 缓存依赖，再用 PowerShell 7 运行 `.\scripts\test-mysql.ps1`。脚本新建独立临时库，退出时清理。默认演示使用 `.\scripts\demo-lifetime.ps1`，异步取消演示用 `.\scripts\demo-cancel.ps1`。
 
 ## 先跑一次
 
@@ -50,7 +58,7 @@ java.exe -jar target/rundock-0.1.0-SNAPSHOT.jar
 
 第二个反直觉点是，客户端如果收不到第一次响应，也拿不到服务端生成的 runId。所以用于识别重试的 requestId 必须在第一次发出请求前就由客户端确定。换一轮复测时，即便输入相同，也可以提交新标识。
 
-## 只追这条调用链
+## 默认同步模式的调用链
 
 1. [WorkspaceController](src/main/java/dev/serink/rundock/WorkspaceController.java) 把 HTTP 请求映射到工作区。workspaceId 确定在哪组历史记录中查找。不同工作区都可以使用 a。
 2. [Workspace.submit](src/main/java/dev/serink/rundock/Workspace.java) 判断同一个 requestId 是否已存在。只允许一个枚举参数，所以直接比较 scenario 即可。遇到相同输入返回旧结果，遇到冲突返回 409，只有首次提交才调用执行器。
@@ -72,7 +80,7 @@ mvn.cmd "-Dtest=WorkspaceTest" test
 
 ## 本课边界与练习
 
-第一课的实现让历史查询也等待执行。第二课将记录锁独立出来，查询可以在慢任务运行时读取已完成的记录。同区提交仍然串行。进程重启、执行器在写入报告前抛出异常时，内存表也无法判断之前究竟有没有执行。现在不承诺跨故障只执行一次。服务仅用于本地短时实验，暂未加入历史清理与容量上限。
+第一课的实现让历史查询也等待执行。第二课将记录锁独立出来，查询可以在慢任务运行时读取已完成的记录。同区提交仍然串行。进程重启或执行器在写入报告前抛出异常时，内存表无法判断之前究竟有没有执行。异步模式也不承诺跨故障只执行一次。服务仅用于本地短时实验，暂未加入历史清理。
 
 练习：在第 5 个请求后，保留 BALANCE_LAST，把 requestId 改成 c。预期结果是第三条记录、第三个 runId、断言仍通过。试着解释用输入内容本身做唯一键会有什么问题。
 

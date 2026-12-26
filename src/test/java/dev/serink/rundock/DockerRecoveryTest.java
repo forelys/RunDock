@@ -41,6 +41,58 @@ class DockerRecoveryTest {
     }
 
     @Test
+    void idleWorkspaceRetainsMemoryButYieldsExecutionSlot() throws Exception {
+        var ssh = new SshCommand(env);
+        var docker = new DockerTestRunner(ssh,json);
+        var now = new java.util.concurrent.atomic.AtomicReference<>(Instant.now());
+        var journal = new ResourceJournal(store,docker,now::get);
+        var service = new WorkspaceController(docker,now::get,Optional.of(dispatcher),Optional.of(journal));
+        var multi = service.create(Workspace.Mode.MULTI).workspaceId();
+        var once = service.create(Workspace.Mode.ONCE).workspaceId();
+        try {
+            service.submit(multi,new WorkspaceController.Submission("a", TestRunner.Scenario.ROUND_EACH,null));
+            awaitIdle(service);
+            var before = service.capacity();
+            assertThat(before.executions().busyWorkers()).isZero();
+            assertThat(before.environments().ready()).isEqualTo(2);
+            String cid = store.database().queryForObject(
+                    "SELECT container_id FROM rundock_workspace WHERE workspace_id=?",String.class,multi.toString());
+            assertThat(cid).matches("[0-9a-f]{64}");
+            var memory = ssh.run("docker stats --no-stream --format '{{.MemUsage}}' " + cid,new byte[0]);
+            assertThat(memory.code()).isZero();
+            long t = System.nanoTime();
+            service.submit(once,new WorkspaceController.Submission("short", TestRunner.Scenario.BALANCE_LAST,null));
+            awaitIdle(service);
+            long end = System.nanoTime();
+            assertThat(service.capacity().environments().occupied()).isEqualTo(1);
+            assertThat(docker.exists(once)).isFalse();
+            now.updateAndGet(i -> i.plusSeconds(59));
+            service.submit(multi,new WorkspaceController.Submission("b", TestRunner.Scenario.BALANCE_LAST,null));
+            awaitIdle(service);
+            assertThat(store.find(multi,"b").report().previousActual()).isEqualByComparingTo("0.09");
+            now.updateAndGet(i -> i.plusSeconds(60));
+            org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                    service.submit(multi,new WorkspaceController.Submission("late",TestRunner.Scenario.ROUND_EACH,null)))
+                    .isInstanceOf(Workspace.Released.class);
+            long expired = System.nanoTime();
+            service.sweep();
+            long removed = System.nanoTime();
+            assertThat(service.capacity().environments().occupied()).isZero();
+            assertThat(docker.exists(multi)).isFalse();
+            System.out.printf("Mixed idle=%s shortWithCleanupMs=%d sweepMs=%d%n",
+                    memory.stdout(), (end-t)/1000000, (removed-expired)/1000000);
+        } finally {
+            service.release(multi);
+            service.release(once);
+        }
+    }
+
+    private void awaitIdle(WorkspaceController service) {
+        org.awaitility.Awaitility.await().atMost(45, java.util.concurrent.TimeUnit.SECONDS)
+                .until(() -> service.capacity().executions().admitted() == 0);
+    }
+
+    @Test
     void childJvmDiesBeforeIdWriteback() throws Exception {
         var docker = new DockerTestRunner(new SshCommand(env), json);
         UUID id = UUID.randomUUID();

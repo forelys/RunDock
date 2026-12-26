@@ -62,6 +62,19 @@ class WorkspaceController {
         return find(id).status();
     }
 
+    record Capacity(ResourceJournal.Inventory environments, ExecutionDispatcher.Usage executions) {}
+
+    @GetMapping("/capacity")
+    Capacity capacity() {
+        return new Capacity(journal.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED)).inventory(),
+                dispatcher.orElseThrow().usage());
+    }
+
+    @ExceptionHandler(ResourceJournal.Full.class)
+    ProblemDetail environmentsFull() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, "Environment capacity exhausted");
+    }
+
     @PostMapping("/{id}/renew")
     Workspace.Status renew(@PathVariable UUID id) {
         return find(id).renew();

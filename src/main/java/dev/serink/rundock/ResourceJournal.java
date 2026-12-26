@@ -16,6 +16,21 @@ import static dev.serink.rundock.Workspace.*;
 @Component
 @Profile("mysql & docker")
 final class ResourceJournal {
+    private static final int MAX_ENVIRONMENTS = 4;
+    static final class Full extends RuntimeException {
+        Full() { super("Environment capacity exhausted"); }
+    }
+    record Inventory(int limit, int occupied, long creating, long ready, long queued, long running, long cleaning) {}
+
+    Inventory inventory() {
+        var rows = outstanding();
+        return new Inventory(MAX_ENVIRONMENTS, rows.size(),
+                rows.stream().filter(r -> r.phase.equals("CREATING")).count(),
+                rows.stream().filter(r -> r.phase.equals("READY")).count(),
+                rows.stream().filter(r -> r.phase.equals("QUEUED")).count(),
+                rows.stream().filter(r -> r.phase.equals("RUNNING")).count(),
+                rows.stream().filter(r -> r.phase.equals("CLEANING")).count());
+    }
     private final JdbcTemplate db;
     private final ExecutionStore store;
     private final DockerTestRunner docker;
@@ -32,7 +47,9 @@ final class ResourceJournal {
     private record Resource(UUID id, UUID attempt, String cid, Mode mode,
                             String phase, Instant expires, Instant maximum) {}
 
-    UUID intent(UUID id, Mode mode) {
+    synchronized UUID intent(UUID id, Mode mode) {
+        // 未确认删除的行始终占位，不依赖易漂移的内存加减计数。
+        if (inventory().occupied() >= MAX_ENVIRONMENTS) throw new Full();
         UUID attempt = UUID.randomUUID();
         Instant start = clock.instant();
         db.update("""

@@ -22,9 +22,15 @@ final class ExecutionDispatcher {
     private final java.util.concurrent.ScheduledThreadPoolExecutor timers =
             new java.util.concurrent.ScheduledThreadPoolExecutor(2);
     private final java.util.concurrent.ExecutorService stops = Executors.newVirtualThreadPerTaskExecutor();
-    private final java.util.concurrent.ExecutorService workers = Executors.newFixedThreadPool(2);
+    private static final int WORKERS = 2;
+    private static final int LIMIT = 6;
+    private final java.util.concurrent.ExecutorService workers = Executors.newFixedThreadPool(WORKERS);
+    private final java.util.concurrent.atomic.AtomicInteger busy = new java.util.concurrent.atomic.AtomicInteger();
     // 在写入 QUEUED 之前准入，包含运行中与排队中的任务。
-    private final Semaphore capacity = new Semaphore(6);
+    private final Semaphore capacity = new Semaphore(LIMIT);
+
+    record Usage(int workerLimit, int busyWorkers, int admissionLimit, int admitted) {}
+    Usage usage() { return new Usage(WORKERS, busy.get(), LIMIT, LIMIT - capacity.availablePermits()); }
 
     ExecutionDispatcher(ExecutionStore store) {
         this.store = store;
@@ -80,12 +86,14 @@ final class ExecutionDispatcher {
                 return existing;
             }
             workers.execute(() -> {
+                busy.incrementAndGet();
                 try {
                     dispatch(workspace, entry);
                 } catch (RuntimeException failure) {
                     LoggerFactory.getLogger(ExecutionDispatcher.class).warn("Run {} needs review: {}",
                             entry.runId(), failure.getClass().getSimpleName());
                 } finally {
+                    busy.decrementAndGet();
                     capacity.release();
                 }
             });

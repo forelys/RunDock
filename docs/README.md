@@ -4,12 +4,13 @@
 
 ## 当前进度
 
-- [011 同事件回放](specs/011-feedback.md) 共 18 次离线判定。两种格式均出现旧报告误判，追加程序核对后该项答 UNKNOWN。[010 真实 Pi](specs/010-pi.md) 两次尝试均通过独立验收。[009](specs/009-versioned-edit.md) 受限表达式接口，[008](specs/008-reuse-benchmark.md) 预热实验。
-- [007](specs/007-reconcile.md) 限单控制器。[006](specs/006-stop-race.md) 运行中取消销毁整个工作区。[005](specs/005-execution-claim.md) 和 [003](specs/003-container-runner.md) 记录配置。
+- [012 混合容量](specs/012-capacity.md) 控制器环境上限 4，工作线程 2。联合打包 47 项通过、2 项另行实测。按配置选择 [005 MySQL](specs/005-execution-claim.md) 与 [003 Docker](specs/003-container-runner.md)。
+- [011 同事件回放](specs/011-feedback.md) 两种格式均出现旧报告误判，追加程序核验后该项答 UNKNOWN。[010 真实 Pi](specs/010-pi.md) 两次均通过独立验收。[009](specs/009-versioned-edit.md) 受限表达式接口，[008](specs/008-reuse-benchmark.md) 预热实验。
+- [007](specs/007-reconcile.md) 限单控制器。[006](specs/006-stop-race.md) 运行中取消销毁整个工作区。
 
-## 下一步 · 012 混合容量
+## 下一步 · 013 并发梯度
 
-按[评测方案](pi-evaluation.md)区分执行槽与环境库存，验证等待中的工作区不占执行槽、未清理资源仍占环境名额。先复跑 `.\scripts\test-mysql.ps1`。
+按[评测方案](pi-evaluation.md)固定工作量比较 1、2、4 并发下的排队与吞吐，区分调度器测试与真实容器性能。再扩展改期、重复请求两类独立练习。先运行 `.\scripts\test-mysql.ps1`，尚未编写新用例。
 
 ## 按问题查找
 

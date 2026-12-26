@@ -21,6 +21,34 @@ class RecoveryTest {
     @Autowired ExecutionStore store;
 
     @Test
+    void environmentBudgetIncludesLostCreationAndUnconfirmedCleanup() {
+        var docker = mock(DockerTestRunner.class);
+        var journal = new ResourceJournal(store, docker, Instant::now);
+        var active = new ConcurrentHashMap<UUID, Workspace>();
+        var first = UUID.randomUUID();
+        var other = UUID.randomUUID();
+        var waiting = UUID.randomUUID();
+        var unknown = UUID.randomUUID();
+        when(docker.createOwned(any(),any())).thenReturn("a".repeat(64));
+        when(docker.locate(eq(unknown),any())).thenReturn("");
+        journal.intent(unknown, Workspace.Mode.ONCE);
+        for (var id : java.util.List.of(first,other,waiting)) journal.create(active,id,Workspace.Mode.MULTI);
+        doThrow(new TestRunner.Unavailable("busy")).doNothing()
+                .when(docker).removeOwned(eq(first),any(),any());
+        assertThatThrownBy(active.get(first)::release).isInstanceOf(TestRunner.Unavailable.class);
+        assertThatThrownBy(() -> journal.create(active,UUID.randomUUID(),Workspace.Mode.ONCE))
+                .hasMessage("Environment capacity exhausted");
+        verify(docker,times(3)).createOwned(any(),any());
+        active.get(first).release();
+        active.get(first).release();
+        journal.create(active,UUID.randomUUID(),Workspace.Mode.ONCE);
+        assertThatThrownBy(() -> journal.create(active,UUID.randomUUID(),Workspace.Mode.ONCE))
+                .hasMessage("Environment capacity exhausted");
+        active.values().forEach(Workspace::release);
+        journal.reconcile(active);
+    }
+
+    @Test
     void absentBeforeCreationAndUnreportedExitNeverRestart() {
         var docker = mock(DockerTestRunner.class);
         var journal = new ResourceJournal(store, docker, Instant::now);
