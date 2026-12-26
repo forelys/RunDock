@@ -4,12 +4,12 @@
 
 ## 当前进度
 
-- [006 执行与停止竞争](specs/006-stop-race.md) 已通过 13 项定向联合测试，含真实 Docker。取消和超时失败时需继续核对。运行中取消牺牲整个工作区。默认配置保留 004 同步接口。
-- [005 异步领取](specs/005-execution-claim.md) 记录 MySQL 配置。Docker 连接方式见 [003](specs/003-container-runner.md)。
+- [007 重启核对](specs/007-reconcile.md) 已通过真实子 JVM 中断、重建控制器与 Docker 对照验证。只支持单控制器、同库同 Docker 守护进程，使用 mysql,docker 配置。
+- [006 停止竞争](specs/006-stop-race.md) 对运行中取消销毁工作区。[005](specs/005-execution-claim.md) 记录 MySQL 配置。Docker 连接方式见 [003](specs/003-container-runner.md)。
 
-## 下一步 · 007 重启核对
+## 下一步 · 008 复用与预热对照
 
-按[路线第 3 步](roadmap.md)先测创建后 ID 写回前的中断，再验证过期、清理失败与非本服务容器。使用独立库运行 `.\scripts\test-mysql.ps1`。
+按[路线第 4 步](roadmap.md)先跑 `mvn.cmd "-Dtest=BenchmarkTest" test`。初测缺 scripts/bench-plan.json。用相同脚本对比逐轮新建、复用和固定池，保留原始数据。
 
 ## 按问题查找
 

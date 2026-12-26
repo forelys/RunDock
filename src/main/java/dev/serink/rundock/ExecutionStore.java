@@ -28,6 +28,7 @@ final class ExecutionStore {
     }
 
     private final JdbcTemplate jdbc;
+    JdbcTemplate database() { return jdbc; }
     private final ObjectMapper json;
 
     ExecutionStore(Environment env, ObjectMapper json) {

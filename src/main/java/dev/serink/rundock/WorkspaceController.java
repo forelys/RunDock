@@ -36,8 +36,12 @@ class WorkspaceController {
     private final InstantSource clock;
 
     private final Optional<ExecutionDispatcher> dispatcher;
+    private final Optional<ResourceJournal> journal;
 
-    WorkspaceController(TestRunner runner, InstantSource clock, Optional<ExecutionDispatcher> dispatcher) {
+    WorkspaceController(TestRunner runner, InstantSource clock, Optional<ExecutionDispatcher> dispatcher,
+                        Optional<ResourceJournal> journal) {
+        this.journal = journal;
+        journal.ifPresent(j -> j.reconcile(workspaces));
         this.dispatcher = dispatcher;
         this.runner = runner;
         this.clock = clock;
@@ -47,7 +51,8 @@ class WorkspaceController {
     @ResponseStatus(HttpStatus.CREATED)
     Created create(@RequestParam(defaultValue = "MULTI") Workspace.Mode mode) {
         UUID id = UUID.randomUUID();
-        workspaces.put(id, new Workspace(id, runner, mode, clock));
+        if (journal.isPresent()) journal.get().create(workspaces, id, mode);
+        else workspaces.put(id, new Workspace(id, runner, mode, clock));
         return new Created(id);
     }
 
@@ -70,6 +75,11 @@ class WorkspaceController {
                 LoggerFactory.getLogger(WorkspaceController.class).warn("Cleanup pending {} {}", id, e.getMessage());
             }
         });
+    }
+
+    @Scheduled(fixedDelay = 30000, initialDelay = 30000)
+    void retryUnresolved() {
+        journal.ifPresent(j -> j.reconcile(workspaces));
     }
 
     @ExceptionHandler(Workspace.SingleUse.class)

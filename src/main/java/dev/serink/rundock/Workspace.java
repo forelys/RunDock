@@ -27,6 +27,7 @@ final class Workspace {
     private final Mode mode;
     private final Instant maxUntil;
     private volatile Status current;
+    private java.util.function.Consumer<Status> persist = ignored -> {};
     private UUID reservedRun;
     private Runnable afterCleanup = () -> {};
 
@@ -58,13 +59,27 @@ final class Workspace {
         ready();
     }
 
+    Workspace(UUID id, TestRunner runner, InstantSource clock, Status restored,
+              java.util.function.Consumer<Status> persist) {
+        this.id = id;
+        this.runner = runner;
+        this.mode = restored.mode();
+        this.clock = clock;
+        this.maxUntil = restored.maxUntil();
+        this.current = restored;
+        this.persist = persist;
+    }
+
     private void ready() {
         Instant idle = clock.instant().plusSeconds(60);
         transition(State.READY, idle.isBefore(maxUntil) ? idle : maxUntil);
     }
 
     private void transition(State state, Instant expiresAt) {
-        current = new Status(mode, state, expiresAt, maxUntil, current == null ? 1 : current.version() + 1);
+        var next = new Status(mode, state, expiresAt, maxUntil, current == null ? 1 : current.version() + 1);
+        if (state == State.CLEANING) current = next;
+        persist.accept(next);
+        current = next;
     }
 
     // 查询只读不可变快照，不等待执行或远程清理。过期判断不依赖扫描周期。

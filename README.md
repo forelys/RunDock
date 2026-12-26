@@ -12,6 +12,8 @@
 
 异步取消演示使用 `.\scripts\demo-cancel.ps1`，需要 mysql 配置。运行中取消将销毁整个工作区，包括其中的临时文件。见 [006 停止竞争](docs/specs/006-stop-race.md)。
 
+同时启用 mysql,docker 时，启动会按数据库创建意图和容器标签进行[重启核对](docs/specs/007-reconcile.md)。必须独占数据库，连接同一 Docker 主机。已过期或执行状态不明的已确认归属容器会被清理。
+
 ## 先跑一次
 
 使用 JDK 21 和 Maven 3.9，在当前目录打开 PowerShell。也可以在 IDEA 里打开本目录的 pom.xml，运行 RunDockApplication。

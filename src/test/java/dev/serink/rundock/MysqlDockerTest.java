@@ -19,6 +19,7 @@ import static org.awaitility.Awaitility.await;
 @EnabledIfEnvironmentVariable(named = "RUNDOCK_INTEGRATION", matches = "true")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles({"mysql", "docker"})
+@org.springframework.test.annotation.DirtiesContext
 class MysqlDockerTest {
     @Autowired TestRestTemplate http;
     @Autowired DockerTestRunner docker;
