@@ -1,0 +1,5 @@
+[
+  {"name":"low","count":4,"interval":-1},
+  {"name":"burst","count":6,"interval":0},
+  {"name":"sustained","count":10,"interval":0.25}
+]

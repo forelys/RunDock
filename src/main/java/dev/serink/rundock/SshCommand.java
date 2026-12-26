@@ -32,6 +32,10 @@ final class SshCommand {
     }
 
     Result run(String command, byte[] input) {
+        return run(command, input, 15);
+    }
+
+    Result run(String command, byte[] input, int seconds) {
         Session session = null;
         try {
             session = client.getSession(user, host);
@@ -46,7 +50,7 @@ final class SshCommand {
             channel.setOutputStream(output);
             channel.setErrStream(OutputStream.nullOutputStream());
             channel.connect(5000);
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
             while (!channel.isClosed()) {
                 if (System.nanoTime() >= deadline) throw new TestRunner.Unavailable("SSH command timed out");
                 Thread.sleep(20);

@@ -4,12 +4,12 @@
 
 ## 当前进度
 
-- [007 重启核对](specs/007-reconcile.md) 已通过真实子 JVM 中断、重建控制器与 Docker 对照验证。只支持单控制器、同库同 Docker 守护进程，使用 mysql,docker 配置。
-- [006 停止竞争](specs/006-stop-race.md) 对运行中取消销毁工作区。[005](specs/005-execution-claim.md) 记录 MySQL 配置。Docker 连接方式见 [003](specs/003-container-runner.md)。
+- [008 复用和预热](specs/008-reuse-benchmark.md) 真实虚拟机内 60 项任务完成，分布和实验限制见规格。
+- [007 重启核对](specs/007-reconcile.md) 只支持单控制器、同库同 Docker 守护进程。[006](specs/006-stop-race.md) 运行中取消销毁工作区。[005](specs/005-execution-claim.md) 和 [003](specs/003-container-runner.md) 记录连接配置。
 
-## 下一步 · 008 复用与预热对照
+## 下一步 · 009 受控修改
 
-按[路线第 4 步](roadmap.md)先跑 `mvn.cmd "-Dtest=BenchmarkTest" test`。初测缺 scripts/bench-plan.json。用相同脚本对比逐轮新建、复用和固定池，保留原始数据。
+按[Pi 方案](pi-evaluation.md)先用脚本验证读改测与独立判分，再接真实 Pi。
 
 ## 按问题查找
 
