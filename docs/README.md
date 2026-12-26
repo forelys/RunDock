@@ -4,13 +4,13 @@
 
 ## 当前进度
 
-- [012 混合容量](specs/012-capacity.md) 控制器环境上限 4，工作线程 2。联合打包 47 项通过、2 项另行实测。按配置选择 [005 MySQL](specs/005-execution-claim.md) 与 [003 Docker](specs/003-container-runner.md)。
-- [011 同事件回放](specs/011-feedback.md) 两种格式均出现旧报告误判，追加程序核验后该项答 UNKNOWN。[010 真实 Pi](specs/010-pi.md) 两次均通过独立验收。[009](specs/009-versioned-edit.md) 受限表达式接口，[008](specs/008-reuse-benchmark.md) 预热实验。
-- [007](specs/007-reconcile.md) 限单控制器。[006](specs/006-stop-race.md) 运行中取消销毁整个工作区。
+- [013 并发梯度](specs/013-load.md) 真实 MySQL 与可控执行器完成 24 项，峰值 1、2、2。[012 混合容量](specs/012-capacity.md) 另测真实容器，联合打包 47 项通过，基准与 Pi 两项独立实测。013 在该次打包后定向通过。
+- [011 同事件回放](specs/011-feedback.md) 两种格式均出现旧报告误判。[010 真实 Pi](specs/010-pi.md) 两次分摊任务均通过独立验收。[009](specs/009-versioned-edit.md) 受控修改，[008](specs/008-reuse-benchmark.md) 预热实验。
+- [007](specs/007-reconcile.md) 限单控制器。[006](specs/006-stop-race.md) 运行中取消销毁工作区。[005](specs/005-execution-claim.md) 与 [003](specs/003-container-runner.md) 记录连接方式。
 
-## 下一步 · 013 并发梯度
+## 下一步 · 014 扩展练习
 
-按[评测方案](pi-evaluation.md)固定工作量比较 1、2、4 并发下的排队与吞吐，区分调度器测试与真实容器性能。再扩展改期、重复请求两类独立练习。先运行 `.\scripts\test-mysql.ps1`，尚未编写新用例。
+按[评测方案](pi-evaluation.md)补改期后旧事件迟到、重复请求两类自造题。先运行 `node.exe --test pi/tools.test.mjs pi/feedback.test.mjs`。从单题契约、错误初始实现和独立反例开始，不放开任意命令。再验证真实配对与多次重复。
 
 ## 按问题查找
 
