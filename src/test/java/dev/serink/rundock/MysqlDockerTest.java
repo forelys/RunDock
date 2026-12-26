@@ -23,6 +23,36 @@ class MysqlDockerTest {
     @Autowired TestRestTemplate http;
     @Autowired DockerTestRunner docker;
     @Autowired ExecutionStore store;
+    @Autowired SshCommand ssh;
+
+    @Test
+    void stopRemovesLiveContainerAndFencesNextSubmission() {
+        var created = http.postForEntity("/workspaces", null, JsonNode.class);
+        UUID id = UUID.fromString(created.getBody().path("workspaceId").asText());
+        String root = "/workspaces/" + id;
+        try {
+            var accepted = http.postForEntity(root + "/runs",
+                    Map.of("requestId", "slow", "scenario", "SLOW"), JsonNode.class);
+            assertThat(accepted.getStatusCode().value()).isEqualTo(202);
+            await().atMost(15, TimeUnit.SECONDS).pollInterval(1, TimeUnit.SECONDS)
+                    .until(() -> {
+                        var top = ssh.run("docker top rundock-" + id + " -eo pid,comm", new byte[0]);
+                        assertThat(top.code()).isZero();
+                        return top.stdout().contains("python");
+                    });
+            String cancel = root + "/runs/" + accepted.getBody().path("runId").asText() + "/cancel";
+            var response = http.postForEntity(cancel, null, JsonNode.class);
+            assertThat(response.getStatusCode().value()).isEqualTo(202);
+            await().atMost(45, TimeUnit.SECONDS).pollInterval(1, TimeUnit.SECONDS)
+                    .until(() -> store.find(id, "slow").state().name().equals("CANCELLED"));
+            assertThat(docker.exists(id)).isFalse();
+            assertThat(store.find(id, "slow").report()).isNull();
+            assertThat(http.postForEntity(root + "/runs", Map.of("requestId","b","scenario","ROUND_EACH"),
+                    JsonNode.class).getStatusCode().value()).isEqualTo(410);
+        } finally {
+            http.delete(root);
+        }
+    }
 
     @Test
     void acceptedRunSurvivesContainerRemoval() {

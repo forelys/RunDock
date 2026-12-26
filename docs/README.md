@@ -4,16 +4,12 @@
 
 ## 当前进度
 
-- **已验收**　[005 持久化执行记录与领取](specs/005-execution-claim.md) 通过 MySQL 并发领取、独立事务锁检查、排队与重放测试。启用 mysql 配置时异步提交，默认仍保留 [004](specs/004-workspace-lifetime.md) 同步行为。Docker 连接方式见 [003](specs/003-container-runner.md)。
-- **边界**　单 JVM 准入，只有执行记录持久化。任务占用与容器库存尚未独立计数。无主动取消、重启核对或 Pi 接入。
+- [006 执行与停止竞争](specs/006-stop-race.md) 已通过 13 项定向联合测试，含真实 Docker。取消和超时失败时需继续核对。运行中取消牺牲整个工作区。默认配置保留 004 同步接口。
+- [005 异步领取](specs/005-execution-claim.md) 记录 MySQL 配置。Docker 连接方式见 [003](specs/003-container-runner.md)。
 
-## 下一步 · 006 执行完成与取消竞争
+## 下一步 · 007 重启核对
 
-继续[路线第 2 步](roadmap.md)。先复跑 [MySQL 测试](../src/test/java/dev/serink/rundock/MysqlExecutionTest.java)，再写 `docs/specs/006-stop-race.md`。从 [ExecutionStore](../src/main/java/dev/serink/rundock/ExecutionStore.java) 的终态条件更新、[Workspace](../src/main/java/dev/serink/rundock/Workspace.java) 的执行锁入手。先用屏障复现完成先到、取消先到、启动中取消。取消请求不能等待整个执行锁，进程退出未确认时禁止新写入。最终用真实进程对照请求返回与退出时刻。新规格和测试尚未编写。
-
-```powershell
-.\scripts\test-mysql.ps1
-```
+按[路线第 3 步](roadmap.md)先测创建后 ID 写回前的中断，再验证过期、清理失败与非本服务容器。使用独立库运行 `.\scripts\test-mysql.ps1`。
 
 ## 按问题查找
 

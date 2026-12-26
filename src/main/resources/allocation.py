@@ -4,6 +4,10 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 scenario = sys.argv[1]
+if scenario == "SLOW":
+    import time
+    time.sleep(12)
+    scenario = "ROUND_EACH"
 if scenario == "EXIT_7":
     sys.exit(7)
 

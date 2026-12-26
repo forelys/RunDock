@@ -22,6 +22,15 @@ class LocalTestRunner implements TestRunner {
             case ROUND_EACH -> share;
             case BALANCE_LAST -> total.subtract(share).subtract(share);
             case EXIT_7 -> throw new SampleExited();
+            case SLOW -> {
+                try {
+                    Thread.sleep(12000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new Unavailable("Interrupted sample");
+                }
+                yield share;
+            }
         };
         var amounts = List.of(share, share, last);
         var actual = amounts.stream().reduce(BigDecimal.ZERO, BigDecimal::add);

@@ -10,6 +10,8 @@
 
 默认多轮工作区空闲 60 秒后过期，最长 240 秒。启动后运行 `.\scripts\demo-lifetime.ps1` 可演示一次性失败重放和多轮续期。接口、过期竞争与复跑步骤见 [004 工作区生命周期](docs/specs/004-workspace-lifetime.md)。
 
+异步取消演示使用 `.\scripts\demo-cancel.ps1`，需要 mysql 配置。运行中取消将销毁整个工作区，包括其中的临时文件。见 [006 停止竞争](docs/specs/006-stop-race.md)。
+
 ## 先跑一次
 
 使用 JDK 21 和 Maven 3.9，在当前目录打开 PowerShell。也可以在 IDEA 里打开本目录的 pom.xml，运行 RunDockApplication。

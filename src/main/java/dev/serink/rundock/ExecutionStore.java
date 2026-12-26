@@ -20,10 +20,11 @@ import static dev.serink.rundock.TestRunner.*;
 @Component
 @Profile("mysql")
 final class ExecutionStore {
-    enum State { QUEUED, RUNNING, FINISHED, UNKNOWN, EXPIRED }
+    enum State { QUEUED, RUNNING, FINISHED, UNKNOWN, EXPIRED, STOPPING, TIMING_OUT, CANCELLED, TIMED_OUT }
     record Execution(UUID runId, UUID workspaceId, String requestId, Scenario scenario,
                      State state, Integer exitCode, Report report) {
-        boolean pending() { return state == State.QUEUED || state == State.RUNNING; }
+        boolean stopping() { return state == State.STOPPING || state == State.TIMING_OUT; }
+        boolean pending() { return state == State.QUEUED || state == State.RUNNING || stopping(); }
     }
 
     private final JdbcTemplate jdbc;
@@ -53,8 +54,28 @@ final class ExecutionStore {
                 """, runId.toString()) == 1;
     }
 
+    boolean requestStop(UUID id, UUID runId, boolean timeout) {
+        return jdbc.update("""
+                UPDATE rundock_execution SET state=IF(state='QUEUED','CANCELLED',?)
+                WHERE workspace_id=? AND run_id=? AND state IN ('QUEUED','RUNNING')
+                """, timeout ? "TIMING_OUT" : "STOPPING", id.toString(), runId.toString()) == 1;
+    }
+
+    void confirmStop(UUID runId) {
+        jdbc.update("""
+                UPDATE rundock_execution SET state=IF(state='STOPPING','CANCELLED','TIMED_OUT')
+                WHERE run_id=? AND state IN ('STOPPING','TIMING_OUT')
+                """, runId.toString());
+    }
+
+    Execution byRun(UUID id, UUID runId) {
+        return jdbc.query("SELECT * FROM rundock_execution WHERE workspace_id=? AND run_id=?",
+                reader(), id.toString(), runId.toString()).stream().findFirst().orElse(null);
+    }
+
     boolean complete(UUID runId, State state, Integer exit, Report report) {
-        if (state == State.RUNNING || state == State.QUEUED) throw new IllegalArgumentException();
+        if (state != State.FINISHED && state != State.UNKNOWN && state != State.EXPIRED)
+            throw new IllegalArgumentException();
         try {
             return jdbc.update("""
                     UPDATE rundock_execution SET state=?,exit_code=?,report=?

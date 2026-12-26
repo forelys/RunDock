@@ -71,6 +71,93 @@ class MysqlExecutionTest {
     }
 
     @Test
+    void failedRemovalKeepsStopPendingUntilReaperConfirms() {
+        UUID id = UUID.randomUUID();
+        var removals = new AtomicInteger();
+        var w = new Workspace(id, new LocalTestRunner() {
+            @Override public void release(UUID workspace) {
+                if (removals.incrementAndGet() == 1) throw new Unavailable("not confirmed");
+            }
+        });
+        var entry = w.enqueue(store, "stop", ROUND_EACH);
+        assertThat(store.claim(entry.runId())).isTrue();
+        dispatcher.cancel(w, id, entry.runId(), false);
+        assertThatThrownBy(() -> w.runClaimed(store, entry)).isInstanceOf(TestRunner.Unavailable.class);
+        assertThat(store.find(id, "stop").state()).isEqualTo(ExecutionStore.State.STOPPING);
+        assertThat(w.status().state()).isEqualTo(Workspace.State.CLEANING);
+        w.reap(w.status());
+        w.reap(w.status());
+        assertThat(store.find(id, "stop").state()).isEqualTo(ExecutionStore.State.CANCELLED);
+        assertThat(removals).hasValue(2);
+    }
+
+    @Test
+    void realTimerUsesRemainingLifetimeAndSuppressesLateResult() throws Exception {
+        UUID id = UUID.randomUUID();
+        var now = new java.util.concurrent.atomic.AtomicReference<>(java.time.Instant.EPOCH);
+        var signal = new CountDownLatch(1);
+        var entered = new CountDownLatch(1);
+        var w = new Workspace(id, new LocalTestRunner() {
+            @Override public void requestStop(UUID workspace) { signal.countDown(); }
+            @Override public Report execute(UUID workspace, Scenario scenario) {
+                entered.countDown();
+                try { assertThat(signal.await(8, SECONDS)).isTrue(); }
+                catch (InterruptedException e) { throw new AssertionError(e); }
+                return super.execute(workspace, scenario);
+            }
+        }, Workspace.Mode.MULTI, now::get);
+        var entry = w.enqueue(store, "timeout", ROUND_EACH);
+        now.set(java.time.Instant.EPOCH.plusSeconds(238));
+        assertThat(dispatcher.dispatch(w, entry)).isTrue();
+        assertThat(entered.getCount()).isZero();
+        assertThat(store.find(id,"timeout").state()).isEqualTo(ExecutionStore.State.TIMED_OUT);
+        assertThat(store.find(id,"timeout").report()).isNull();
+    }
+
+    @Test
+    void timeoutWinsBeforeInvocationAndLateCancelDoesNotChangeReason() {
+        var id = UUID.randomUUID();
+        var w = new Workspace(id, (wid, scenario) -> { throw new AssertionError("unexpected launch"); });
+        var entry = w.enqueue(store, "timeout", ROUND_EACH);
+        assertThat(store.claim(entry.runId())).isTrue();
+        assertThat(dispatcher.cancel(w,id,entry.runId(),true).state().name()).isEqualTo("TIMING_OUT");
+        assertThat(dispatcher.cancel(w,id,entry.runId(),false).state().name()).isEqualTo("TIMING_OUT");
+        w.runClaimed(store,entry);
+        assertThat(store.find(id,"timeout").state().name()).isEqualTo("TIMED_OUT");
+    }
+
+    @Test
+    void queuedCancellationPreventsClaim() {
+        var id = UUID.randomUUID();
+        var w = new Workspace(id, (wid, scenario) -> { throw new AssertionError("unexpected launch"); });
+        var entry = w.enqueue(store, "queued", ROUND_EACH);
+        assertThat(dispatcher.cancel(w,id,entry.runId(),false).state().name()).isEqualTo("CANCELLED");
+        assertThat(dispatcher.dispatch(w,entry)).isFalse();
+        assertThat(w.status().state()).isEqualTo(Workspace.State.RELEASED);
+    }
+
+    @Test
+    void cancellationReturnsBeforeExitAndDiscardsLateSuccess() throws Exception {
+        UUID id = create();
+        var gate = new CountDownLatch(1);
+        runner.gates.put(id, gate);
+        try {
+            submit(id, "a", "BALANCE_LAST");
+            await().until(() -> store.find(id,"a").state() == ExecutionStore.State.RUNNING);
+            var run = store.find(id,"a").runId();
+            for (int i = 0; i < 2; i++) {
+                mvc.perform(post("/workspaces/{id}/runs/{run}/cancel", id, run))
+                        .andExpect(status().isAccepted()).andExpect(jsonPath("$.state").value("STOPPING"));
+            }
+            submit(id, "b", "ROUND_EACH").andExpect(status().isConflict());
+        } finally { gate.countDown(); }
+        await().until(() -> !store.find(id,"a").pending());
+        assertThat(store.find(id,"a").state().name()).isEqualTo("CANCELLED");
+        assertThat(store.find(id,"a").report()).isNull();
+        submit(id, "c", "ROUND_EACH").andExpect(status().isGone());
+    }
+
+    @Test
     void firstResponseContainsDurableQueuedId() throws Exception {
         UUID id = create();
         submit(id, "a", "ROUND_EACH").andExpect(status().isAccepted())
@@ -105,6 +192,7 @@ class MysqlExecutionTest {
                     .containsExactlyInAnyOrder(true, false);
         }
         assertThat(calls).hasValue(1);
+        assertThat(dispatcher.cancel(w,id,entry.runId(),false).state()).isEqualTo(ExecutionStore.State.FINISHED);
         assertThat(store.complete(entry.runId(), ExecutionStore.State.UNKNOWN, null, null)).isFalse();
         assertThat(store.find(id, "race").exitCode()).isZero();
     }

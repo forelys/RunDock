@@ -19,11 +19,33 @@ import dev.serink.rundock.TestRunner.Scenario;
 final class ExecutionDispatcher {
     static final class Full extends RuntimeException {}
     private final ExecutionStore store;
+    private final java.util.concurrent.ScheduledThreadPoolExecutor timers =
+            new java.util.concurrent.ScheduledThreadPoolExecutor(2);
+    private final java.util.concurrent.ExecutorService stops = Executors.newVirtualThreadPerTaskExecutor();
     private final java.util.concurrent.ExecutorService workers = Executors.newFixedThreadPool(2);
     // 在写入 QUEUED 之前准入，包含运行中与排队中的任务。
     private final Semaphore capacity = new Semaphore(6);
 
-    ExecutionDispatcher(ExecutionStore store) { this.store = store; }
+    ExecutionDispatcher(ExecutionStore store) {
+        this.store = store;
+        timers.setRemoveOnCancelPolicy(true);
+    }
+
+    Execution cancel(Workspace workspace, UUID id, UUID run, boolean timeout) {
+        boolean won = store.requestStop(id, run, timeout);
+        var result = store.byRun(id, run);
+        if (won && result != null && result.stopping()) {
+            // 只有赢得数据库竞争的停止请求可以销毁容器。最终确认由执行线程完成。
+            stops.execute(() -> {
+                try {
+                    workspace.requestStop();
+                } catch (RuntimeException failure) {
+                    LoggerFactory.getLogger(ExecutionDispatcher.class).warn("Stop signal uncertain {}", run);
+                }
+            });
+        }
+        return result;
+    }
 
     List<Execution> history(UUID id) { return store.history(id); }
 
@@ -77,11 +99,27 @@ final class ExecutionDispatcher {
             workspace.abandonReservation(entry.runId());
             throw unknown;
         }
-        if (!claimed) return false;
-        workspace.runClaimed(store, entry);
+        if (!claimed) {
+            if (store.byRun(entry.workspaceId(), entry.runId()).state() == ExecutionStore.State.CANCELLED)
+                workspace.abandonReservation(entry.runId());
+            return false;
+        }
+        long remaining = workspace.remainingMillis();
+        var deadline = remaining == 0 ? null : timers.schedule(
+                () -> cancel(workspace, entry.workspaceId(), entry.runId(), true),
+                Math.min(30000, remaining), java.util.concurrent.TimeUnit.MILLISECONDS);
+        try {
+            workspace.runClaimed(store, entry);
+        } finally {
+            if (deadline != null) deadline.cancel(false);
+        }
         return true;
     }
 
     @PreDestroy
-    synchronized void stop() { workers.shutdown(); }
+    synchronized void stop() {
+        workers.close();
+        timers.close();
+        stops.close();
+    }
 }

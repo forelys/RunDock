@@ -99,6 +99,14 @@ class WorkspaceController {
         return find(id).history();
     }
 
+    @PostMapping("/{id}/runs/{runId}/cancel")
+    ResponseEntity<?> cancel(@PathVariable UUID id, @PathVariable UUID runId) {
+        var service = dispatcher.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED));
+        var result = service.cancel(find(id), id, runId, false);
+        if (result == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return ResponseEntity.status(result.pending() ? HttpStatus.ACCEPTED : HttpStatus.OK).body(result);
+    }
+
     @ExceptionHandler(Workspace.Busy.class)
     ProblemDetail busy() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Workspace already has an active run");

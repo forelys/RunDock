@@ -28,6 +28,15 @@ final class Workspace {
     private final Instant maxUntil;
     private volatile Status current;
     private UUID reservedRun;
+    private Runnable afterCleanup = () -> {};
+
+    long remainingMillis() {
+        return Math.max(0, java.time.Duration.between(clock.instant(), maxUntil).toMillis());
+    }
+
+    void requestStop() {
+        runner.requestStop(id);
+    }
 
     static final class RequestConflict extends RuntimeException {}
 
@@ -90,6 +99,8 @@ final class Workspace {
         if (current.state() == State.RELEASED) return;
         transition(State.CLEANING, null);
         runner.release(id);
+        afterCleanup.run();
+        afterCleanup = () -> {};
         transition(State.RELEASED, null);
     }
 
@@ -145,6 +156,7 @@ final class Workspace {
         transition(State.RUNNING, null);
         boolean confirmed = false;
         try {
+            if (store.byRun(id, entry.runId()).stopping()) return;
             if (!clock.instant().isBefore(maxUntil)) {
                 store.complete(entry.runId(), ExecutionStore.State.EXPIRED, null, null);
                 return;
@@ -159,7 +171,10 @@ final class Workspace {
             confirmed = store.complete(run.runId(), ExecutionStore.State.FINISHED, run.exitCode(), run.report());
         } finally {
             if (confirmed && mode == Mode.MULTI && clock.instant().isBefore(maxUntil)) ready();
-            else release();
+            else {
+                afterCleanup = () -> store.confirmStop(entry.runId());
+                release();
+            }
         }
     }
 

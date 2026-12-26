@@ -6,7 +6,9 @@ import java.util.UUID;
 
 /** 生命周期由工作区驱动。本地样例无需分配资源。 */
 public interface TestRunner {
-    enum Scenario { ROUND_EACH, BALANCE_LAST, EXIT_7 }
+    enum Scenario { ROUND_EACH, BALANCE_LAST, EXIT_7, SLOW }
+
+    default void requestStop(UUID workspaceId) {}
 
     final class SampleExited extends RuntimeException {}
     final class Unavailable extends RuntimeException {

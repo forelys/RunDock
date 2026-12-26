@@ -67,6 +67,12 @@ final class DockerTestRunner implements TestRunner {
     }
 
     @Override
+    public void requestStop(UUID id) {
+        String target = container(id);
+        if (!target.isEmpty()) ssh.run("docker kill " + target, EMPTY);
+    }
+
+    @Override
     public void release(UUID id) {
         String target = container(id);
         if (target.isEmpty()) return;
