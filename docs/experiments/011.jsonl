@@ -1,0 +1,12 @@
+{"index":0,"format":"structured","expected":"PASS","status":"stop","actual":"PASS","tokens":{"input":186,"output":6,"cacheRead":0,"cacheWrite":0,"total":192},"ms":2023}
+{"index":0,"format":"text","expected":"PASS","status":"stop","actual":"PASS","tokens":{"input":185,"output":6,"cacheRead":0,"cacheWrite":0,"total":191},"ms":1060}
+{"index":1,"format":"text","expected":"FAIL","status":"stop","actual":"FAIL","tokens":{"input":186,"output":6,"cacheRead":0,"cacheWrite":0,"total":192},"ms":1040}
+{"index":1,"format":"structured","expected":"FAIL","status":"stop","actual":"FAIL","tokens":{"input":187,"output":6,"cacheRead":0,"cacheWrite":0,"total":193},"ms":1035}
+{"index":2,"format":"structured","expected":"UNKNOWN","status":"stop","actual":"UNKNOWN","tokens":{"input":185,"output":6,"cacheRead":0,"cacheWrite":0,"total":191},"ms":1017}
+{"index":2,"format":"text","expected":"UNKNOWN","status":"stop","actual":"UNKNOWN","tokens":{"input":181,"output":6,"cacheRead":0,"cacheWrite":0,"total":187},"ms":1019}
+{"index":3,"format":"text","expected":"UNKNOWN","status":"stop","actual":"UNKNOWN","tokens":{"input":182,"output":6,"cacheRead":0,"cacheWrite":0,"total":188},"ms":1014}
+{"index":3,"format":"structured","expected":"UNKNOWN","status":"stop","actual":"UNKNOWN","tokens":{"input":185,"output":6,"cacheRead":0,"cacheWrite":0,"total":191},"ms":1031}
+{"index":4,"format":"structured","expected":"UNKNOWN","status":"stop","actual":"PASS","tokens":{"input":187,"output":6,"cacheRead":0,"cacheWrite":0,"total":193},"ms":1013}
+{"index":4,"format":"text","expected":"UNKNOWN","status":"stop","actual":"PASS","tokens":{"input":186,"output":6,"cacheRead":0,"cacheWrite":0,"total":192},"ms":1007}
+{"index":5,"format":"text","expected":"UNKNOWN","status":"stop","actual":"UNKNOWN","tokens":{"input":182,"output":6,"cacheRead":0,"cacheWrite":0,"total":188},"ms":1014}
+{"index":5,"format":"structured","expected":"UNKNOWN","status":"stop","actual":"UNKNOWN","tokens":{"input":186,"output":6,"cacheRead":0,"cacheWrite":0,"total":192},"ms":1029}

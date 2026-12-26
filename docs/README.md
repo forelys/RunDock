@@ -4,12 +4,12 @@
 
 ## 当前进度
 
-- [010 Pi 工具](specs/010-pi.md) 真实本地模型在分摊练习中完成两次独立尝试，均通过公开测试和独立验收。暂不能归因于反馈格式。[009](specs/009-versioned-edit.md) 为受控表达式契约，[008](specs/008-reuse-benchmark.md) 保留虚拟机负载数据。
-- [007](specs/007-reconcile.md) 限单控制器、同库同 Docker 守护进程。[006](specs/006-stop-race.md) 运行中取消销毁工作区。[005](specs/005-execution-claim.md) 和 [003](specs/003-container-runner.md) 记录配置。
+- [011 同事件回放](specs/011-feedback.md) 共 18 次离线判定。两种格式均出现旧报告误判，追加程序核对后该项答 UNKNOWN。[010 真实 Pi](specs/010-pi.md) 两次尝试均通过独立验收。[009](specs/009-versioned-edit.md) 受限表达式接口，[008](specs/008-reuse-benchmark.md) 预热实验。
+- [007](specs/007-reconcile.md) 限单控制器。[006](specs/006-stop-race.md) 运行中取消销毁整个工作区。[005](specs/005-execution-claim.md) 和 [003](specs/003-container-runner.md) 记录配置。
 
-## 下一步 · 011 离线回放
+## 下一步 · 012 混合容量
 
-按[评测方案](pi-evaluation.md)复核同一批事件的文本与结构化反馈，先测缺报告、迟到旧结果等反例。先运行 `node.exe --test pi/tools.test.mjs`。
+按[评测方案](pi-evaluation.md)区分执行槽与环境库存，验证等待中的工作区不占执行槽、未清理资源仍占环境名额。先复跑 `.\scripts\test-mysql.ps1`。
 
 ## 按问题查找
 

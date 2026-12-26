@@ -1,0 +1,6 @@
+{"index":0,"format":"verified","expected":"PASS","status":"stop","actual":"PASS","tokens":{"input":188,"output":6,"cacheRead":0,"cacheWrite":0,"total":194},"ms":2058}
+{"index":1,"format":"verified","expected":"FAIL","status":"stop","actual":"FAIL","tokens":{"input":188,"output":6,"cacheRead":0,"cacheWrite":0,"total":194},"ms":1022}
+{"index":2,"format":"verified","expected":"UNKNOWN","status":"stop","actual":"UNKNOWN","tokens":{"input":194,"output":6,"cacheRead":0,"cacheWrite":0,"total":200},"ms":1026}
+{"index":3,"format":"verified","expected":"UNKNOWN","status":"stop","actual":"UNKNOWN","tokens":{"input":194,"output":6,"cacheRead":0,"cacheWrite":0,"total":200},"ms":1047}
+{"index":4,"format":"verified","expected":"UNKNOWN","status":"stop","actual":"UNKNOWN","tokens":{"input":196,"output":6,"cacheRead":0,"cacheWrite":0,"total":202},"ms":1038}
+{"index":5,"format":"verified","expected":"UNKNOWN","status":"stop","actual":"UNKNOWN","tokens":{"input":193,"output":6,"cacheRead":0,"cacheWrite":0,"total":199},"ms":1044}

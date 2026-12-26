@@ -4,6 +4,7 @@ import {join} from 'node:path'
 import {createTools} from './tools.mjs'
 
 export async function openSession(dir, request, trace, format) {
+  const replay = format === 'replay'
   const runtime = await ModelRuntime.create({
     authPath:join(dir,'auth.json'), modelsPath:null, modelsStorePath:join(dir,'cache.json'),
     allowModelNetwork:false, refreshOnCreate:false
@@ -21,14 +22,15 @@ export async function openSession(dir, request, trace, format) {
   const loader = new DefaultResourceLoader({
     cwd:dir, agentDir:dir, settingsManager, noExtensions:true,noSkills:true,noPromptTemplates:true,
     noThemes:true,noContextFiles:true,
-    systemPrompt:'Solve the requested coding exercise using only the supplied tools. Use one tool at a time. No shell. /no_think'
+    systemPrompt:replay ? 'Classify only the supplied execution evidence. /no_think' :
+      'Solve the requested coding exercise using only the supplied tools. Use one tool at a time. No shell. /no_think'
   })
   await loader.reload()
-  const tools = createTools(request, trace, format)
+  const tools = replay ? [] : createTools(request, trace, format)
   const {session} = await createAgentSession({
     cwd:dir,agentDir:dir,resourceLoader:loader,settingsManager,
     sessionManager:SessionManager.inMemory(dir),modelRuntime:runtime,model,thinkingLevel:'off',
-    noTools:'builtin',customTools:tools
+    noTools:replay?'all':'builtin',customTools:tools
   })
   const names = tools.map(t=>t.name)
   session.setActiveToolsByName(names)
