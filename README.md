@@ -16,6 +16,8 @@
 
 受控练习可通过 [009 源码与版本接口](docs/specs/009-versioned-edit.md) 修改末项表达式并按版本测试。旧库升级前先检查该文档的列迁移说明。[复用与预热实验](docs/specs/008-reuse-benchmark.md) 另行运行。
 
+[Pi 本机评测](docs/specs/010-pi.md) 使用 Ollama 和四个受限任务工具。真实会话轨迹、模型自报与独立验收分开记录。
+
 ## 先跑一次
 
 使用 JDK 21 和 Maven 3.9，在当前目录打开 PowerShell。也可以在 IDEA 里打开本目录的 pom.xml，运行 RunDockApplication。

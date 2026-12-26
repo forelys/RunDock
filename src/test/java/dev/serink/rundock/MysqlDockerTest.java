@@ -27,6 +27,54 @@ class MysqlDockerTest {
     @Autowired SshCommand ssh;
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "RUNDOCK_PI", matches = "true")
+    void localPiSession() throws Exception {
+        String format = System.getenv().getOrDefault("RUNDOCK_FORMAT", "structured");
+        var dir = java.nio.file.Files.createTempDirectory(java.nio.file.Path.of("target"), "pi-trial-").toAbsolutePath();
+        var created = http.postForEntity("/workspaces", null, JsonNode.class);
+        assertThat(created.getStatusCode().value()).isEqualTo(201);
+        var id = UUID.fromString(created.getBody().path("workspaceId").asText());
+        var root = "/workspaces/" + id;
+        String expression;
+        var builder = new ProcessBuilder("node.exe", java.nio.file.Path.of("pi/run.mjs").toAbsolutePath().toString(),
+                dir.toString(), String.valueOf(java.net.URI.create(http.getRootUri()).getPort()), id.toString(), format);
+        builder.directory(dir.toFile());
+        builder.redirectErrorStream(true).redirectOutput(dir.resolve("process.log").toFile());
+        var environment = builder.environment();
+        environment.keySet().removeIf(key -> !java.util.Set.of("SYSTEMROOT","PATH","TEMP","TMP","WINDIR","PATHEXT")
+                .contains(key.toUpperCase(java.util.Locale.ROOT)));
+        for (String key : new String[]{"HOME","USERPROFILE","PI_CODING_AGENT_DIR"}) environment.put(key,dir.toString());
+        Process child = null;
+        try {
+            child = builder.start();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(195);
+            while (!child.waitFor(20,TimeUnit.SECONDS)) {
+                if (System.nanoTime() >= deadline) throw new AssertionError("Pi deadline exceeded");
+                var state = http.getForObject(root, JsonNode.class).path("state").asText();
+                if (state.equals("READY")) http.postForEntity(root + "/renew",null,JsonNode.class);
+            }
+            assertThat(child.exitValue()).as("See test process.log").isZero();
+            waitReady(root);
+            var source = http.getForObject(root + "/source", JsonNode.class);
+            var version = source.path("version").asInt(-1);
+            var frozen = http.postForObject(root + "/freeze?version=" + version,null,JsonNode.class);
+            expression = frozen.get("expression").asText();
+            java.nio.file.Files.writeString(dir.resolve("frozen.json"), frozen.toString());
+        } finally {
+            if (child != null && child.isAlive()) child.destroyForcibly().waitFor();
+            http.delete(root);
+        }
+        assertThat(docker.exists(id)).isFalse();
+        boolean accepted = independentCheck(expression);
+        java.nio.file.Files.writeString(dir.resolve("judge.json"), mapperResult(accepted, store.history(id).size()));
+        assertThat(java.nio.file.Files.exists(dir.resolve("trace.jsonl"))).isTrue();
+    }
+
+    private String mapperResult(boolean accepted, int attempts) {
+        return "{\"accepted\":" + accepted + ",\"runs\":" + attempts + "}";
+    }
+
+    @Test
     void editRetryVersionedEvidenceAndFreshAcceptance() {
         var created = http.postForEntity("/workspaces", null, JsonNode.class);
         var id = UUID.fromString(created.getBody().path("workspaceId").asText());

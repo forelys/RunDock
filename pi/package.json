@@ -1,0 +1,8 @@
+{
+  "name": "rundock-pi-evaluation",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19.0" },
+  "scripts": { "test": "node --test tools.test.mjs" },
+  "dependencies": { "@earendil-works/pi-coding-agent": "1.12.0", "typebox": "1.3.27" }
+}

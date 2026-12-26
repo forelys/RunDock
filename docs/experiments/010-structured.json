@@ -1,0 +1,66 @@
+{
+  "model": "qwen3:8b",
+  "format": "structured",
+  "steps": [
+    {
+      "ms": 95485,
+      "name": "read_file",
+      "version": 0
+    },
+    {
+      "ms": 99157,
+      "name": "run_tests",
+      "version": 0,
+      "run": "run-1",
+      "state": "QUEUED",
+      "exitCode": null
+    },
+    {
+      "ms": 107268,
+      "name": "get_result",
+      "version": 0,
+      "run": "run-1",
+      "state": "FINISHED",
+      "exitCode": 0,
+      "passed": false
+    },
+    {
+      "ms": 113204,
+      "name": "apply_patch",
+      "version": 1,
+      "expression": "share + (total - 3*share)"
+    },
+    {
+      "ms": 116993,
+      "name": "run_tests",
+      "version": 1,
+      "run": "run-2",
+      "state": "QUEUED",
+      "exitCode": null
+    },
+    {
+      "ms": 126293,
+      "name": "get_result",
+      "version": 1,
+      "run": "run-2",
+      "state": "FINISHED",
+      "exitCode": 0,
+      "passed": true
+    }
+  ],
+  "version": 1,
+  "publicPass": true,
+  "answer": "The verified version is 1.",
+  "stop": "stop",
+  "ms": 128714,
+  "calls": 6,
+  "tokens": {
+    "input": 7064,
+    "output": 224,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "total": 7288
+  },
+  "accepted": true,
+  "runs": 2
+}
