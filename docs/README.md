@@ -10,7 +10,7 @@
 
 ## 下一步 · 014 扩展练习
 
-按[评测方案](pi-evaluation.md)补改期后旧事件迟到、重复请求两类自造题。先运行 `node.exe --test pi/tools.test.mjs pi/feedback.test.mjs`。从单题契约、错误初始实现和独立反例开始，不放开任意命令。再验证真实配对与多次重复。
+[014 本地判分基线](specs/014-event-tasks.md) 已完成。进入 pi 目录运行 `npm.cmd test`，共 7 项通过。接下来为两题实现受限条件修改和独立容器验收，再按[评测方案](pi-evaluation.md)扩展真实配对与重复。当前只有分摊题完成真实 Pi 验收。
 
 ## 按问题查找
 
