@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import static dev.serink.rundock.TestRunner.Scenario.BALANCE_LAST;
 import static dev.serink.rundock.TestRunner.Scenario.ROUND_EACH;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class WorkspaceTest {
     private static final class BlockingRunner implements TestRunner {
@@ -58,6 +59,64 @@ class WorkspaceTest {
             }
             var completedB = b.get(3, TimeUnit.SECONDS);
             assertThat(workspace.history()).containsExactly(a, completedB);
+        }
+    }
+
+    @Test
+    void retrySharesResultAndNextRunWaitsForBlockedRun() throws Exception {
+        var runner = new BlockingRunner();
+        var calls = new AtomicInteger();
+        var nextExecution = new CountDownLatch(1);
+        var workspace = new Workspace(UUID.randomUUID(), (id, scenario) -> {
+            if (calls.incrementAndGet() > 1) {
+                nextExecution.countDown();
+            }
+            return runner.execute(id, scenario);
+        });
+        var submitting = new CountDownLatch(2);
+        try (var pool = Executors.newFixedThreadPool(3)) {
+            var b = pool.submit(() -> workspace.submit("b", BALANCE_LAST));
+            Future<Workspace.Run> retry;
+            Future<Workspace.Run> c;
+            try {
+                assertThat(runner.entered.await(3, TimeUnit.SECONDS)).isTrue();
+                retry = pool.submit(() -> {
+                    submitting.countDown();
+                    return workspace.submit("b", BALANCE_LAST);
+                });
+                c = pool.submit(() -> {
+                    submitting.countDown();
+                    return workspace.submit("c", ROUND_EACH);
+                });
+                assertThat(submitting.await(3, TimeUnit.SECONDS)).isTrue();
+                assertThat(nextExecution.await(300, TimeUnit.MILLISECONDS))
+                        .as("B 未放行时不能再次进入执行器").isFalse();
+            } finally {
+                runner.release.countDown();
+            }
+            var completedB = b.get(3, TimeUnit.SECONDS);
+            assertThat(retry.get(3, TimeUnit.SECONDS)).isEqualTo(completedB);
+            var completedC = c.get(3, TimeUnit.SECONDS);
+            assertThat(completedC.requestId()).isEqualTo("c");
+            assertThat(calls.get()).isEqualTo(2);
+            assertThat(workspace.history()).containsExactly(completedB, completedC);
+        }
+    }
+
+    @Test
+    void runnerExceptionDoesNotBlockLaterSubmissions() throws Exception {
+        var workspace = new Workspace(UUID.randomUUID(), (id, scenario) -> {
+            if (scenario == BALANCE_LAST) {
+                throw new IllegalStateException("runner stopped");
+            }
+            return new LocalTestRunner().execute(id, scenario);
+        });
+        assertThatThrownBy(() -> workspace.submit("b", BALANCE_LAST))
+                .isInstanceOf(IllegalStateException.class).hasMessage("runner stopped");
+        // 换线程提交，避免原线程可重入掩盖锁未释放的问题。
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            var c = pool.submit(() -> workspace.submit("c", ROUND_EACH));
+            assertThat(c.get(3, TimeUnit.SECONDS).requestId()).isEqualTo("c");
         }
     }
 
