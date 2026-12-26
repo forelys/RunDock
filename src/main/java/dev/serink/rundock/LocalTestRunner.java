@@ -22,6 +22,7 @@ class LocalTestRunner implements TestRunner {
             case ROUND_EACH -> share;
             case BALANCE_LAST -> total.subtract(share).subtract(share);
             case EXIT_7 -> throw new SampleExited();
+            case PUBLIC_V1 -> throw new Unavailable("Source tests require Docker");
             case SLOW -> {
                 try {
                     Thread.sleep(12000);

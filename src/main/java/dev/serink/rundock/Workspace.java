@@ -99,6 +99,20 @@ final class Workspace {
 
     static final class SingleUse extends RuntimeException {}
 
+    void requireIdle() {
+        State state = status().state();
+        if (state == State.RUNNING || state == State.QUEUED) throw new Busy();
+        if (state != State.READY) throw new Released();
+    }
+
+    synchronized RevisionStore.Source patch(RevisionStore versions, WorkspaceController.Patch body) {
+        requireIdle();
+        int previous = versions.read(id).version();
+        var source = versions.apply(id, body.requestId(), body.baseVersion(), body.expression());
+        if (source.version() > previous) ready();
+        return source;
+    }
+
     void reap(Status observed) {
         if (observed.state() != State.CLEANING && !observed.due(clock.instant())
                 && observed.state() != State.EXPIRED) return;
@@ -157,8 +171,13 @@ final class Workspace {
     }
 
     synchronized ExecutionStore.Execution enqueue(ExecutionStore store, String key, Scenario scenario) {
+        return enqueue(store, key, scenario, null);
+    }
+
+    synchronized ExecutionStore.Execution enqueue(ExecutionStore store, String key, Scenario scenario, Integer version) {
         if (status().state() != State.READY) throw new Released();
-        var entry = store.insert(id, key, scenario);
+        if (version != null) new RevisionStore(store).requireCurrent(id, version);
+        var entry = store.insert(id, key, scenario, version);
         reservedRun = entry.runId();
         transition(State.QUEUED, null);
         return entry;
@@ -178,7 +197,10 @@ final class Workspace {
             }
             Run run;
             try {
-                run = invoke(entry.runId(), entry.requestId(), entry.scenario());
+                if (entry.scenario() == Scenario.PUBLIC_V1) {
+                    var code = new RevisionStore(store).requireCurrent(id, entry.sourceVersion()).code();
+                    run = new Run(entry.runId(), entry.requestId(), entry.scenario(), 0, runner.testSource(code));
+                } else run = invoke(entry.runId(), entry.requestId(), entry.scenario());
             } catch (RuntimeException failure) {
                 store.complete(entry.runId(), ExecutionStore.State.UNKNOWN, null, null);
                 throw failure;

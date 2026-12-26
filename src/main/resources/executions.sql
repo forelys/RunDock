@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS rundock_execution (
     workspace_id CHAR(36) NOT NULL,
     request_id VARCHAR(64) NOT NULL,
     scenario VARCHAR(32) NOT NULL,
+    source_version INT NULL,
     state VARCHAR(16) NOT NULL,
     exit_code INT NULL,
     report JSON NULL,
@@ -20,4 +21,18 @@ CREATE TABLE IF NOT EXISTS rundock_workspace (
     expires_ms BIGINT,
     maximum_ms BIGINT NOT NULL,
     INDEX open_phase (phase)
+) ENGINE=InnoDB DEFAULT CHARSET=ascii COLLATE=ascii_bin;
+
+CREATE TABLE IF NOT EXISTS rundock_patch (
+    workspace_id CHAR(36) NOT NULL,
+    revision INT NOT NULL,
+    request_id VARCHAR(64) NOT NULL,
+    expr VARCHAR(96) NOT NULL,
+    PRIMARY KEY(workspace_id,revision),
+    UNIQUE KEY patch_once(workspace_id,request_id)
+) ENGINE=InnoDB DEFAULT CHARSET=ascii COLLATE=ascii_bin;
+
+CREATE TABLE IF NOT EXISTS rundock_freeze (
+    workspace_id CHAR(36) PRIMARY KEY,
+    revision INT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=ascii COLLATE=ascii_bin;

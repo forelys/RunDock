@@ -51,8 +51,26 @@ final class DockerTestRunner implements TestRunner {
     }
 
     Report executeIn(String target, Scenario scenario) {
+        if (scenario == Scenario.PUBLIC_V1) throw new Unavailable("Source version required");
+        return runPython(target, scenario, script);
+    }
+
+    Report publicTest(String cid, String code) {
+        String check = """
+
+                import json
+                total = Decimal("0.10")
+                amounts = allocate(total)
+                print(json.dumps(dict(amounts=amounts, expected=total, actual=sum(amounts),
+                                      previousActual=None), default=str))
+                """;
+        return runPython(cid, Scenario.PUBLIC_V1,
+                (code + check).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private Report runPython(String target, Scenario scenario, byte[] program) {
         if (!target.matches("[a-f0-9]{64}|rundock-[a-f0-9-]{36}")) throw new Unavailable("Invalid container id");
-        var result = ssh.run("docker exec -i " + target + " python -I -B - " + scenario.name(), script);
+        var result = ssh.run("docker exec -i " + target + " python -I -B - " + scenario.name(), program);
         if (result.code() == 7 && scenario == Scenario.EXIT_7) throw new SampleExited();
         if (result.code() != 0 || scenario == Scenario.EXIT_7) throw new Unavailable("Docker execution failed");
         try {

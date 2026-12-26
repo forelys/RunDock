@@ -27,6 +27,90 @@ class MysqlDockerTest {
     @Autowired SshCommand ssh;
 
     @Test
+    void editRetryVersionedEvidenceAndFreshAcceptance() {
+        var created = http.postForEntity("/workspaces", null, JsonNode.class);
+        var id = UUID.fromString(created.getBody().path("workspaceId").asText());
+        var root = "/workspaces/" + id;
+        String expression;
+        try {
+            var original = http.getForObject(root + "/source", JsonNode.class);
+            assertThat(original.path("version").asInt(-1)).isZero();
+            assertThat(original.path("code").asText()).contains("share, share, share");
+            assertThat(runPublic(root, id, 0).report().isPassed()).isFalse();
+            var patch = Map.of("baseVersion", 0, "expression", "total - 2 * share", "requestId", "fix");
+            var receipt = http.postForEntity(root + "/patch", patch, JsonNode.class);
+            assertThat(receipt.getStatusCode().value()).isEqualTo(200);
+            assertThat(http.postForObject(root + "/patch", patch, JsonNode.class)).isEqualTo(receipt.getBody());
+            assertThat(http.postForEntity(root + "/patch",
+                    Map.of("baseVersion",0,"expression","share","requestId","old"), JsonNode.class)
+                    .getStatusCode().value()).isEqualTo(409);
+            assertThat(runPublic(root, id, 1).report().isPassed()).isTrue();
+            var retry = http.postForEntity(root + "/runs",
+                    Map.of("scenario","PUBLIC_V1","sourceVersion",0,"requestId","v0"),JsonNode.class);
+            assertThat(retry.getBody().at("/report/passed").booleanValue()).isFalse();
+            assertThat(retry.getBody().path("sourceVersion").asInt(-1)).isZero();
+            assertThat(http.postForEntity(root + "/runs",
+                    Map.of("scenario","PUBLIC_V1","sourceVersion",0,"requestId","late"),JsonNode.class)
+                    .getStatusCode().value()).isEqualTo(409);
+            assertThat(http.postForEntity(root + "/runs",Map.of("scenario","EXIT_7","requestId","fail"),
+                    JsonNode.class).getStatusCode().value()).isEqualTo(202);
+            waitReady(root);
+            assertThat(store.find(id,"fail").report()).isNull();
+            var frozen = http.postForObject(root + "/freeze?version=1", null, JsonNode.class);
+            expression = frozen.path("expression").asText();
+            assertThat(http.postForEntity(root + "/patch",
+                    Map.of("baseVersion",1,"expression","share","requestId","late"),JsonNode.class)
+                    .getStatusCode().value()).isEqualTo(409);
+        } finally {
+            http.delete(root);
+        }
+        assertThat(docker.exists(id)).isFalse();
+        assertThat(independentCheck(expression)).isTrue();
+        assertThat(independentCheck("total - 2 * share + (total * (9 + 1) - 1)")).isFalse();
+    }
+
+    private ExecutionStore.Execution runPublic(String root, UUID id, int version) {
+        var request = Map.of("requestId", "v" + version, "scenario", "PUBLIC_V1", "sourceVersion",version);
+        var accepted = http.postForEntity(root + "/runs", request, JsonNode.class);
+        assertThat(accepted.getStatusCode().value()).isEqualTo(202);
+        waitReady(root);
+        var result = store.find(id, "v" + version);
+        assertThat(result.sourceVersion()).isEqualTo(version);
+        assertThat(result.runId().toString()).isEqualTo(accepted.getBody().path("runId").asText());
+        return result;
+    }
+
+    private void waitReady(String root) {
+        await().atMost(40, TimeUnit.SECONDS).until(() ->
+                http.getForObject(root, JsonNode.class).path("state").asText().equals("READY"));
+    }
+
+    private boolean independentCheck(String expression) {
+        UUID id = UUID.randomUUID();
+        UUID attempt = UUID.randomUUID();
+        String cid = docker.createOwned(id, attempt);
+        try {
+            String program = AllocationSource.render(expression) + """
+
+                    from pathlib import Path
+                    assert not Path('/work/last-actual').exists()
+                    for cents, expected in [(10,[3,3,4]),(12,[4,4,4]),(11,[4,4,3]),(1,[0,0,1])]:
+                        if allocate(Decimal(cents)/100) != [Decimal(x)/100 for x in expected]:
+                            print("wrong")
+                            break
+                    else:
+                        print("passed")
+                    """;
+            var result = ssh.run("docker exec -i " + cid + " python -I -B -",
+                    program.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            assertThat(result.code()).isZero();
+            return result.stdout().equals("passed");
+        } finally {
+            docker.removeOwned(id,attempt,cid);
+        }
+    }
+
+    @Test
     void stopRemovesLiveContainerAndFencesNextSubmission() {
         var created = http.postForEntity("/workspaces", null, JsonNode.class);
         UUID id = UUID.fromString(created.getBody().path("workspaceId").asText());

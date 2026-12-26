@@ -22,7 +22,7 @@ import static dev.serink.rundock.TestRunner.*;
 final class ExecutionStore {
     enum State { QUEUED, RUNNING, FINISHED, UNKNOWN, EXPIRED, STOPPING, TIMING_OUT, CANCELLED, TIMED_OUT }
     record Execution(UUID runId, UUID workspaceId, String requestId, Scenario scenario,
-                     State state, Integer exitCode, Report report) {
+                     Integer sourceVersion, State state, Integer exitCode, Report report) {
         boolean stopping() { return state == State.STOPPING || state == State.TIMING_OUT; }
         boolean pending() { return state == State.QUEUED || state == State.RUNNING || stopping(); }
     }
@@ -40,12 +40,16 @@ final class ExecutionStore {
     }
 
     Execution insert(UUID id, String key, Scenario scenario) {
+        return insert(id, key, scenario, null);
+    }
+
+    Execution insert(UUID id, String key, Scenario scenario, Integer version) {
         UUID runId = UUID.randomUUID();
         jdbc.update("""
-                INSERT INTO rundock_execution(run_id,workspace_id,request_id,scenario,state)
-                VALUES(?,?,?,?,'QUEUED')
-                """, runId.toString(), id.toString(), key, scenario.name());
-        return new Execution(runId, id, key, scenario, State.QUEUED, null, null);
+                INSERT INTO rundock_execution(run_id,workspace_id,request_id,scenario,source_version,state)
+                VALUES(?,?,?,?,?,'QUEUED')
+                """, runId.toString(), id.toString(), key, scenario.name(), version);
+        return new Execution(runId, id, key, scenario, version, State.QUEUED, null, null);
     }
 
     // 每条语句独立提交。查到 QUEUED 不能作为启动依据，只有更新成功才取得执行权。
@@ -104,7 +108,8 @@ final class ExecutionStore {
             try {
                 return new Execution(UUID.fromString(rs.getString("run_id")),
                         UUID.fromString(rs.getString("workspace_id")), rs.getString("request_id"),
-                        Scenario.valueOf(rs.getString("scenario")), State.valueOf(rs.getString("state")),
+                        Scenario.valueOf(rs.getString("scenario")), rs.getObject("source_version",Integer.class),
+                        State.valueOf(rs.getString("state")),
                         rs.getObject("exit_code", Integer.class), data == null ? null : json.readValue(data, Report.class));
             } catch (IOException e) {
                 throw new IllegalStateException("Invalid stored report", e);

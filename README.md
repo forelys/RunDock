@@ -14,6 +14,8 @@
 
 同时启用 mysql,docker 时，启动会按数据库创建意图和容器标签进行[重启核对](docs/specs/007-reconcile.md)。必须独占数据库，连接同一 Docker 主机。已过期或执行状态不明的已确认归属容器会被清理。
 
+受控练习可通过 [009 源码与版本接口](docs/specs/009-versioned-edit.md) 修改末项表达式并按版本测试。旧库升级前先检查该文档的列迁移说明。[复用与预热实验](docs/specs/008-reuse-benchmark.md) 另行运行。
+
 ## 先跑一次
 
 使用 JDK 21 和 Maven 3.9，在当前目录打开 PowerShell。也可以在 IDEA 里打开本目录的 pom.xml，运行 RunDockApplication。

@@ -49,16 +49,21 @@ final class ExecutionDispatcher {
 
     List<Execution> history(UUID id) { return store.history(id); }
 
-    private Execution replay(UUID id, String key, Scenario scenario) {
+    private Execution replay(UUID id, String key, Scenario scenario, Integer version) {
         var found = store.find(id, key);
-        if (found != null && found.scenario() != scenario) throw new Workspace.RequestConflict();
+        if (found != null && (found.scenario() != scenario || !java.util.Objects.equals(found.sourceVersion(), version)))
+            throw new Workspace.RequestConflict();
         return found;
     }
 
     // 只串行化短暂的准入步骤。工作线程完成、查询历史均不需要此锁。
-    synchronized Execution submit(UUID id, Workspace workspace, String key, Scenario scenario) {
+    Execution submit(UUID id, Workspace workspace, String key, Scenario scenario) {
+        return submit(id, workspace, key, scenario, null);
+    }
+
+    synchronized Execution submit(UUID id, Workspace workspace, String key, Scenario scenario, Integer version) {
         if (workers.isShutdown()) throw new Full();
-        var previous = replay(id, key, scenario);
+        var previous = replay(id, key, scenario, version);
         if (previous != null) return previous;
         var state = workspace.status().state();
         if (state == Workspace.State.RUNNING || state == Workspace.State.QUEUED) throw new Workspace.Busy();
@@ -68,9 +73,9 @@ final class ExecutionDispatcher {
         try {
             Execution entry;
             try {
-                entry = workspace.enqueue(store, key, scenario);
+                entry = workspace.enqueue(store, key, scenario, version);
             } catch (DuplicateKeyException duplicate) {
-                var existing = replay(id, key, scenario);
+                var existing = replay(id, key, scenario, version);
                 if (existing == null) throw duplicate;
                 return existing;
             }

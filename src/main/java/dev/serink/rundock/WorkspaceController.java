@@ -28,7 +28,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/workspaces")
 class WorkspaceController {
     record Created(UUID workspaceId) {}
-    record Submission(String requestId, Scenario scenario) {}
+    record Submission(String requestId, Scenario scenario, Integer sourceVersion) {}
+    record Patch(String requestId, Integer baseVersion, String expression) {}
 
     private final Map<UUID, Workspace> workspaces = new ConcurrentHashMap<>();
     private final TestRunner runner;
@@ -94,9 +95,52 @@ class WorkspaceController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid requestId or scenario");
         }
         var workspace = find(id);
+        if ((body.scenario() == Scenario.PUBLIC_V1) != (body.sourceVersion() != null)
+                || (body.sourceVersion() != null && (journal.isEmpty() || body.sourceVersion() < 0))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid source version or profile");
+        }
         if (dispatcher.isEmpty()) return ResponseEntity.ok(workspace.submit(body.requestId(), body.scenario()));
-        var entry = dispatcher.get().submit(id, workspace, body.requestId(), body.scenario());
+        var entry = dispatcher.get().submit(id, workspace, body.requestId(), body.scenario(), body.sourceVersion());
         return ResponseEntity.status(entry.pending() ? HttpStatus.ACCEPTED : HttpStatus.OK).body(entry);
+    }
+
+    private RevisionStore revisions() {
+        return journal.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED)).revisions();
+    }
+
+    @GetMapping("/{id}/source")
+    RevisionStore.Source source(@PathVariable UUID id) {
+        find(id).requireIdle();
+        return revisions().read(id);
+    }
+
+    @PostMapping("/{id}/patch")
+    RevisionStore.Source patch(@PathVariable UUID id, @RequestBody Patch body) {
+        if (body.requestId() == null || !body.requestId().matches("[a-zA-Z0-9_-]{1,64}")
+                || body.baseVersion() == null || body.baseVersion() < 0 || body.expression() == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        var workspace = find(id);
+        workspace.requireIdle();
+        try {
+            return workspace.patch(revisions(), body);
+        } catch (IllegalArgumentException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid arithmetic expression");
+        }
+    }
+
+    @PostMapping("/{id}/freeze")
+    RevisionStore.Source freeze(@PathVariable UUID id, @RequestParam int version) {
+        var workspace = find(id);
+        workspace.requireIdle();
+        synchronized (workspace) {
+            workspace.requireIdle();
+            return revisions().freeze(id, version);
+        }
+    }
+
+    @ExceptionHandler(RevisionStore.Conflict.class)
+    ProblemDetail versionConflict() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Stale, conflicting or frozen source");
     }
 
     @GetMapping("/{id}/runs")

@@ -20,6 +20,7 @@ final class ResourceJournal {
     private final ExecutionStore store;
     private final DockerTestRunner docker;
     private final InstantSource clock;
+    RevisionStore revisions() { return new RevisionStore(store); }
 
     ResourceJournal(ExecutionStore store, DockerTestRunner docker, InstantSource clock) {
         this.db = store.database();
@@ -69,6 +70,7 @@ final class ResourceJournal {
     private void attach(Map<UUID, Workspace> active, Resource r, String cid, Instant expiry) {
         var runner = new TestRunner() {
             public Report execute(UUID id, Scenario scenario) { return docker.executeIn(cid, scenario); }
+            public Report testSource(String code) { return docker.publicTest(cid, code); }
             public void requestStop(UUID id) { docker.stopOwned(cid); }
             public void release(UUID id) { docker.removeOwned(id, r.attempt, cid); }
         };

@@ -6,7 +6,9 @@ import java.util.UUID;
 
 /** 生命周期由工作区驱动。本地样例无需分配资源。 */
 public interface TestRunner {
-    enum Scenario { ROUND_EACH, BALANCE_LAST, EXIT_7, SLOW }
+    enum Scenario { ROUND_EACH, BALANCE_LAST, EXIT_7, SLOW, PUBLIC_V1 }
+
+    default Report testSource(String code) { throw new Unavailable("Source tests require Docker"); }
 
     default void requestStop(UUID workspaceId) {}
 
