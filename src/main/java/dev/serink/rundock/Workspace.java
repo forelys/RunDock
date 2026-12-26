@@ -22,10 +22,12 @@ final class Workspace {
         this.runner = runner;
     }
 
-    // 锁住这一个工作区的“查重 → 执行 → 保存”，不同工作区互不等待。
-    // 仅用于本地短任务。接入远程执行器之前，需要将占位和执行拆开。
+    // 同区提交串行。锁顺序为工作区 → runs，执行器运行期间不持有记录锁。
     synchronized Run submit(String requestId, Scenario scenario) {
-        Run previous = runs.get(requestId);
+        Run previous;
+        synchronized (runs) {
+            previous = runs.get(requestId);
+        }
         if (previous != null) {
             if (previous.scenario() != scenario) {
                 throw new RequestConflict();
@@ -36,11 +38,15 @@ final class Workspace {
         Report report = runner.execute(id, scenario);
         Run run = new Run(UUID.randomUUID(), requestId, scenario, report);
         // 断言失败也是一次完整的测试，重试时同样返回已保存的报告。
-        runs.put(requestId, run);
+        synchronized (runs) {
+            runs.put(requestId, run);
+        }
         return run;
     }
 
-    synchronized List<Run> history() {
-        return List.copyOf(runs.values());
+    List<Run> history() {
+        synchronized (runs) {
+            return List.copyOf(runs.values());
+        }
     }
 }

@@ -2,6 +2,7 @@ package dev.serink.rundock;
 
 import java.util.ArrayList;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -10,10 +11,56 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
+import static dev.serink.rundock.TestRunner.Scenario.BALANCE_LAST;
 import static dev.serink.rundock.TestRunner.Scenario.ROUND_EACH;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class WorkspaceTest {
+    private static final class BlockingRunner implements TestRunner {
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+
+        @Override
+        public Report execute(UUID workspaceId, Scenario scenario) {
+            if (scenario == BALANCE_LAST) {
+                entered.countDown();
+                try {
+                    assertThat(release.await(10, TimeUnit.SECONDS)).as("等待放行 B").isTrue();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError(e);
+                }
+            }
+            return new LocalTestRunner().execute(workspaceId, scenario);
+        }
+    }
+
+    @Test
+    void historyReturnsWhileAnotherRunIsBlocked() throws Exception {
+        var runner = new BlockingRunner();
+        var workspace = new Workspace(UUID.randomUUID(), runner);
+        var a = workspace.submit("a", ROUND_EACH);
+        var reading = new CountDownLatch(1);
+
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var b = pool.submit(() -> workspace.submit("b", BALANCE_LAST));
+            try {
+                assertThat(runner.entered.await(3, TimeUnit.SECONDS)).as("B 已进入执行器").isTrue();
+                var history = pool.submit(() -> {
+                    reading.countDown();
+                    return workspace.history();
+                });
+                assertThat(reading.await(3, TimeUnit.SECONDS)).as("查询线程已启动").isTrue();
+                assertThat(history.get(2, TimeUnit.SECONDS)).containsExactly(a);
+                assertThat(b.isDone()).isFalse();
+            } finally {
+                runner.release.countDown();
+            }
+            var completedB = b.get(3, TimeUnit.SECONDS);
+            assertThat(workspace.history()).containsExactly(a, completedB);
+        }
+    }
+
     @Test
     void sameInputWithANewRequestIdRunsAgain() {
         var executions = new AtomicInteger();
