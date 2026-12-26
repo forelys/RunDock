@@ -1,7 +1,7 @@
 package dev.serink.rundock;
 
 import java.time.InstantSource;
-import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -34,7 +35,10 @@ class WorkspaceController {
 
     private final InstantSource clock;
 
-    WorkspaceController(TestRunner runner, InstantSource clock) {
+    private final Optional<ExecutionDispatcher> dispatcher;
+
+    WorkspaceController(TestRunner runner, InstantSource clock, Optional<ExecutionDispatcher> dispatcher) {
+        this.dispatcher = dispatcher;
         this.runner = runner;
         this.clock = clock;
     }
@@ -74,17 +78,40 @@ class WorkspaceController {
     }
 
     @PostMapping("/{id}/runs")
-    Workspace.Run submit(@PathVariable UUID id, @RequestBody Submission body) {
+    ResponseEntity<?> submit(@PathVariable UUID id, @RequestBody Submission body) {
         if (body.requestId() == null || !body.requestId().matches("[a-zA-Z0-9_-]{1,64}")
                 || body.scenario() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid requestId or scenario");
         }
-        return find(id).submit(body.requestId(), body.scenario());
+        var workspace = find(id);
+        if (dispatcher.isEmpty()) return ResponseEntity.ok(workspace.submit(body.requestId(), body.scenario()));
+        var entry = dispatcher.get().submit(id, workspace, body.requestId(), body.scenario());
+        return ResponseEntity.status(entry.pending() ? HttpStatus.ACCEPTED : HttpStatus.OK).body(entry);
     }
 
     @GetMapping("/{id}/runs")
-    List<Workspace.Run> history(@PathVariable UUID id) {
+    java.util.List<?> history(@PathVariable UUID id) {
+        if (dispatcher.isPresent()) {
+            var rows = dispatcher.get().history(id);
+            if (rows.isEmpty()) find(id);
+            return rows;
+        }
         return find(id).history();
+    }
+
+    @ExceptionHandler(Workspace.Busy.class)
+    ProblemDetail busy() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Workspace already has an active run");
+    }
+
+    @ExceptionHandler(ExecutionDispatcher.Full.class)
+    ProblemDetail full() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, "Execution queue full");
+    }
+
+    @ExceptionHandler(org.springframework.dao.DataAccessException.class)
+    ProblemDetail storage() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Execution storage unavailable");
     }
 
     @DeleteMapping("/{id}")

@@ -1,0 +1,92 @@
+package dev.serink.rundock;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.UUID;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.stereotype.Component;
+
+import static dev.serink.rundock.TestRunner.*;
+
+@Component
+@Profile("mysql")
+final class ExecutionStore {
+    enum State { QUEUED, RUNNING, FINISHED, UNKNOWN, EXPIRED }
+    record Execution(UUID runId, UUID workspaceId, String requestId, Scenario scenario,
+                     State state, Integer exitCode, Report report) {
+        boolean pending() { return state == State.QUEUED || state == State.RUNNING; }
+    }
+
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper json;
+
+    ExecutionStore(Environment env, ObjectMapper json) {
+        var source = new DriverManagerDataSource(env.getRequiredProperty("RUNDOCK_DB_URL"),
+                env.getRequiredProperty("RUNDOCK_DB_USER"), env.getRequiredProperty("RUNDOCK_DB_PASSWORD"));
+        new ResourceDatabasePopulator(new ClassPathResource("executions.sql")).execute(source);
+        this.jdbc = new JdbcTemplate(source);
+        this.json = json;
+    }
+
+    Execution insert(UUID id, String key, Scenario scenario) {
+        UUID runId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO rundock_execution(run_id,workspace_id,request_id,scenario,state)
+                VALUES(?,?,?,?,'QUEUED')
+                """, runId.toString(), id.toString(), key, scenario.name());
+        return new Execution(runId, id, key, scenario, State.QUEUED, null, null);
+    }
+
+    // 每条语句独立提交。查到 QUEUED 不能作为启动依据，只有更新成功才取得执行权。
+    boolean claim(UUID runId) {
+        return jdbc.update("""
+                UPDATE rundock_execution SET state='RUNNING' WHERE run_id=? AND state='QUEUED'
+                """, runId.toString()) == 1;
+    }
+
+    boolean complete(UUID runId, State state, Integer exit, Report report) {
+        if (state == State.RUNNING || state == State.QUEUED) throw new IllegalArgumentException();
+        try {
+            return jdbc.update("""
+                    UPDATE rundock_execution SET state=?,exit_code=?,report=?
+                    WHERE run_id=? AND state='RUNNING'
+                    """, state.name(), exit, report == null ? null : json.writeValueAsString(report),
+                    runId.toString()) == 1;
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    Execution find(UUID id, String key) {
+        return jdbc.query("SELECT * FROM rundock_execution WHERE workspace_id=? AND request_id=?",
+                reader(), id.toString(), key).stream().findFirst().orElse(null);
+    }
+
+    List<Execution> history(UUID id) {
+        return jdbc.query("SELECT * FROM rundock_execution WHERE workspace_id=? ORDER BY seq",
+                reader(), id.toString());
+    }
+
+    private RowMapper<Execution> reader() {
+        return (rs, row) -> {
+            byte[] data = rs.getBytes("report");
+            try {
+                return new Execution(UUID.fromString(rs.getString("run_id")),
+                        UUID.fromString(rs.getString("workspace_id")), rs.getString("request_id"),
+                        Scenario.valueOf(rs.getString("scenario")), State.valueOf(rs.getString("state")),
+                        rs.getObject("exit_code", Integer.class), data == null ? null : json.readValue(data, Report.class));
+            } catch (IOException e) {
+                throw new IllegalStateException("Invalid stored report", e);
+            }
+        };
+    }
+}

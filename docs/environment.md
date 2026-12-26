@@ -37,6 +37,12 @@ Get-Content -Raw -Encoding UTF8 .\scripts\check-docker.sh | ssh.exe user@vm-host
 
 Windows JDK 21 通过 JSch 0.2.26 校验 SSH 主机密钥，在原 Ubuntu 虚拟机以普通用户执行 Docker CLI。使用缓存镜像，未开放 Docker TCP 端口。真实 HTTP 集成测试通过，复跑步骤和边界见 [003](specs/003-container-runner.md)。仅验证固定样例。
 
+## 2026-12-26 MySQL 隔离测试
+
+Windows 本地 MySQL 9.0.1，Connector/J 9.7.0，Spring JDBC 6.2.18。系统已安装 MySQL 服务。使用 [独立实例脚本](../scripts/test-mysql.ps1) 另建临时数据目录，随机回环端口，独立测试账号，实际查询 VERSION() 和 DATABASE() 得到 9.0.1 与 rundock_it。未使用已有实例的数据或账号。
+
+Windows 下先确认 mysqladmin 正常关闭服务并检查数据目录对应的进程，再清理临时文件。若 Spring Boot 打包无法重命名 JAR，先检查是否有上次演示仍占用文件。复跑方式见 [005](specs/005-execution-claim.md)。
+
 ## 从实验得到的设计约束
 
 把工作区寿命与单次测试进程寿命分开。容器主进程在运行时，一次 docker exec 失败仍可保留前一次的文件。销毁工作区才丢弃临时文件。Java 接入时应分别记录执行的退出结果与工作区的可用状态。这里只验证了正常生命周期和指定进程退出，不覆盖重启恢复、任意不可信代码隔离或跨网络调用故障。

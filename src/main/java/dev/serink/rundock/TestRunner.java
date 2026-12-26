@@ -22,6 +22,7 @@ public interface TestRunner {
             amounts = List.copyOf(amounts);
         }
 
+        @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
         public boolean isPassed() {
             return expected.compareTo(actual) == 0;
         }

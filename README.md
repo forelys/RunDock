@@ -4,7 +4,9 @@
 
 这一课要回答一个问题。**第一次请求没有收到响应，客户端重新提交，服务端应该再跑一次测试吗？**
 
-默认使用本地 Java 执行器，支持两种分摊算法和 EXIT_7 退出样例。使用 [Docker 模式](docs/specs/003-container-runner.md) 可在 Linux 容器内运行固定 Python 样例并跨轮保留文件。工作区记录和报告保存在内存，关闭应用后消失。暂未接入数据库或模型，不接受任意代码。
+默认使用本地 Java 执行器，支持两种分摊算法和 EXIT_7 退出样例。使用 [Docker 模式](docs/specs/003-container-runner.md) 可在 Linux 容器内运行固定 Python 样例并跨轮保留文件。默认同步模式的记录保存在内存。启用 [MySQL 异步模式](docs/specs/005-execution-claim.md) 后执行记录持久化，工作区仍在内存。暂未接入模型，不接受任意代码。
+
+在 Windows 上安装 MySQL 并将 bin 加入 PATH 后，先运行 `mvn.cmd package` 缓存依赖，再用 PowerShell 7 运行 `.\scripts\test-mysql.ps1`。脚本在独立临时库验证并发领取与重试，结束后清理临时库。下方教学演示使用默认同步模式。
 
 默认多轮工作区空闲 60 秒后过期，最长 240 秒。启动后运行 `.\scripts\demo-lifetime.ps1` 可演示一次性失败重放和多轮续期。接口、过期竞争与复跑步骤见 [004 工作区生命周期](docs/specs/004-workspace-lifetime.md)。
 

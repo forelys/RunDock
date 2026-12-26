@@ -15,7 +15,8 @@ final class Workspace {
 
     static final class Released extends RuntimeException {}
     enum Mode { MULTI, ONCE }
-    enum State { READY, RUNNING, EXPIRED, CLEANING, RELEASED }
+    enum State { READY, QUEUED, RUNNING, EXPIRED, CLEANING, RELEASED }
+    static final class Busy extends RuntimeException {}
     record Status(Mode mode, State state, Instant expiresAt, Instant maxUntil, long version) {
         boolean due(Instant now) {
             return state == State.READY && !now.isBefore(expiresAt);
@@ -26,6 +27,7 @@ final class Workspace {
     private final Mode mode;
     private final Instant maxUntil;
     private volatile Status current;
+    private UUID reservedRun;
 
     static final class RequestConflict extends RuntimeException {}
 
@@ -64,6 +66,7 @@ final class Workspace {
     }
 
     synchronized Status renew() {
+        if (current.state() == State.QUEUED) throw new Busy();
         if (status().state() != State.READY) throw new Released();
         if (mode == Mode.ONCE) throw new SingleUse();
         ready();
@@ -82,6 +85,7 @@ final class Workspace {
     }
 
     synchronized void release() {
+        if (current.state() == State.QUEUED) throw new Busy();
         // 清理结果未知时仍然拒绝新执行，但允许重试清理。
         if (current.state() == State.RELEASED) return;
         transition(State.CLEANING, null);
@@ -126,14 +130,58 @@ final class Workspace {
         return result;
     }
 
-    private Run execute(String requestId, Scenario scenario) {
-        Run run;
+    synchronized ExecutionStore.Execution enqueue(ExecutionStore store, String key, Scenario scenario) {
+        if (status().state() != State.READY) throw new Released();
+        var entry = store.insert(id, key, scenario);
+        reservedRun = entry.runId();
+        transition(State.QUEUED, null);
+        return entry;
+    }
+
+    synchronized void runClaimed(ExecutionStore store, ExecutionStore.Execution entry) {
+        if (current.state() != State.QUEUED || !entry.runId().equals(reservedRun)
+                || !id.equals(entry.workspaceId())) throw new IllegalStateException("No matching reservation");
+        reservedRun = null;
+        transition(State.RUNNING, null);
+        boolean confirmed = false;
+        try {
+            if (!clock.instant().isBefore(maxUntil)) {
+                store.complete(entry.runId(), ExecutionStore.State.EXPIRED, null, null);
+                return;
+            }
+            Run run;
+            try {
+                run = invoke(entry.runId(), entry.requestId(), entry.scenario());
+            } catch (RuntimeException failure) {
+                store.complete(entry.runId(), ExecutionStore.State.UNKNOWN, null, null);
+                throw failure;
+            }
+            confirmed = store.complete(run.runId(), ExecutionStore.State.FINISHED, run.exitCode(), run.report());
+        } finally {
+            if (confirmed && mode == Mode.MULTI && clock.instant().isBefore(maxUntil)) ready();
+            else release();
+        }
+    }
+
+    synchronized void abandonReservation(UUID runId) {
+        if (current.state() == State.QUEUED && runId.equals(reservedRun)) {
+            reservedRun = null;
+            transition(State.CLEANING, null);
+            release();
+        }
+    }
+
+    private Run invoke(UUID runId, String requestId, Scenario scenario) {
         try {
             Report report = runner.execute(id, scenario);
-            run = new Run(UUID.randomUUID(), requestId, scenario, 0, report);
+            return new Run(runId, requestId, scenario, 0, report);
         } catch (TestRunner.SampleExited exit) {
-            run = new Run(UUID.randomUUID(), requestId, scenario, 7, null);
+            return new Run(runId, requestId, scenario, 7, null);
         }
+    }
+
+    private Run execute(String requestId, Scenario scenario) {
+        Run run = invoke(UUID.randomUUID(), requestId, scenario);
         // 断言失败也是一次完整的测试，重试时同样返回已保存的报告。
         synchronized (runs) {
             runs.put(requestId, run);

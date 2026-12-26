@@ -4,15 +4,15 @@
 
 ## 当前进度
 
-- **已验收**　[004 一次性验证与多轮保留](specs/004-workspace-lifetime.md) 覆盖单次失败回收与重放、多轮续期、到期拒绝与扫描回收。含 3 项真实 Docker 联调的打包共 21 项通过。测试时钟推进租期，真实调度器清理并核实资源。默认本地执行器，Docker 配置见 [003](specs/003-container-runner.md)。
-- **边界**　单机内存记录，同区同步执行，最长寿命到达时运行中的任务等退出后再清理。未实现主动停止、重启核对、MySQL 或 Pi。固定样例不能代表 Agent 实际修复。
+- **已验收**　[005 持久化执行记录与领取](specs/005-execution-claim.md) 通过 MySQL 并发领取、独立事务锁检查、排队与重放测试。启用 mysql 配置时异步提交，默认仍保留 [004](specs/004-workspace-lifetime.md) 同步行为。Docker 连接方式见 [003](specs/003-container-runner.md)。
+- **边界**　单 JVM 准入，只有执行记录持久化。任务占用与容器库存尚未独立计数。无主动取消、重启核对或 Pi 接入。
 
-## 下一步 · 005 持久化执行记录与领取
+## 下一步 · 006 执行完成与取消竞争
 
-按[路线第 2 步](roadmap.md)进入 A 前，先复跑基线，查[环境记录](environment.md)并验证 MySQL 服务与隔离测试库可用性。先写 `docs/specs/005-execution-claim.md`，约定同步接口如何迁移、提交响应、运行中重试、历史可见性。用两个线程竞争同一执行记录验证只有一个能领取，数据库事务不跨容器执行。规格和测试尚未编写。
+继续[路线第 2 步](roadmap.md)。先复跑 [MySQL 测试](../src/test/java/dev/serink/rundock/MysqlExecutionTest.java)，再写 `docs/specs/006-stop-race.md`。从 [ExecutionStore](../src/main/java/dev/serink/rundock/ExecutionStore.java) 的终态条件更新、[Workspace](../src/main/java/dev/serink/rundock/Workspace.java) 的执行锁入手。先用屏障复现完成先到、取消先到、启动中取消。取消请求不能等待整个执行锁，进程退出未确认时禁止新写入。最终用真实进程对照请求返回与退出时刻。新规格和测试尚未编写。
 
 ```powershell
-mvn.cmd "-Dtest=WorkspaceLifetimeTest,WorkspaceApiTest" test
+.\scripts\test-mysql.ps1
 ```
 
 ## 按问题查找

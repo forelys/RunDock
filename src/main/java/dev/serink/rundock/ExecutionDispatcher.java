@@ -1,0 +1,87 @@
+package dev.serink.rundock;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
+
+import jakarta.annotation.PreDestroy;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Profile;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Component;
+
+import dev.serink.rundock.ExecutionStore.Execution;
+import dev.serink.rundock.TestRunner.Scenario;
+
+@Component
+@Profile("mysql")
+final class ExecutionDispatcher {
+    static final class Full extends RuntimeException {}
+    private final ExecutionStore store;
+    private final java.util.concurrent.ExecutorService workers = Executors.newFixedThreadPool(2);
+    // 在写入 QUEUED 之前准入，包含运行中与排队中的任务。
+    private final Semaphore capacity = new Semaphore(6);
+
+    ExecutionDispatcher(ExecutionStore store) { this.store = store; }
+
+    List<Execution> history(UUID id) { return store.history(id); }
+
+    private Execution replay(UUID id, String key, Scenario scenario) {
+        var found = store.find(id, key);
+        if (found != null && found.scenario() != scenario) throw new Workspace.RequestConflict();
+        return found;
+    }
+
+    // 只串行化短暂的准入步骤。工作线程完成、查询历史均不需要此锁。
+    synchronized Execution submit(UUID id, Workspace workspace, String key, Scenario scenario) {
+        if (workers.isShutdown()) throw new Full();
+        var previous = replay(id, key, scenario);
+        if (previous != null) return previous;
+        var state = workspace.status().state();
+        if (state == Workspace.State.RUNNING || state == Workspace.State.QUEUED) throw new Workspace.Busy();
+        if (state != Workspace.State.READY) throw new Workspace.Released();
+        if (!capacity.tryAcquire()) throw new Full();
+        boolean scheduled = false;
+        try {
+            Execution entry;
+            try {
+                entry = workspace.enqueue(store, key, scenario);
+            } catch (DuplicateKeyException duplicate) {
+                var existing = replay(id, key, scenario);
+                if (existing == null) throw duplicate;
+                return existing;
+            }
+            workers.execute(() -> {
+                try {
+                    dispatch(workspace, entry);
+                } catch (RuntimeException failure) {
+                    LoggerFactory.getLogger(ExecutionDispatcher.class).warn("Run {} needs review: {}",
+                            entry.runId(), failure.getClass().getSimpleName());
+                } finally {
+                    capacity.release();
+                }
+            });
+            scheduled = true;
+            return entry;
+        } finally {
+            if (!scheduled) capacity.release();
+        }
+    }
+
+    boolean dispatch(Workspace workspace, Execution entry) {
+        boolean claimed;
+        try {
+            claimed = store.claim(entry.runId());
+        } catch (RuntimeException unknown) {
+            workspace.abandonReservation(entry.runId());
+            throw unknown;
+        }
+        if (!claimed) return false;
+        workspace.runClaimed(store, entry);
+        return true;
+    }
+
+    @PreDestroy
+    synchronized void stop() { workers.shutdown(); }
+}
