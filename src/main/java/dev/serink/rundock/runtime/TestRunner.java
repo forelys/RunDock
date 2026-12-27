@@ -22,7 +22,8 @@ public interface TestRunner {
 
     record EventResult(boolean expected, boolean actual) {}
 
-    record ProjectResult(int tests, int failed, String summary) {}
+    record ProjectResult(int tests, int failed, String summary,
+                         Long initUs, Long prepareUs, Long pytestUs, Long queueUs, Long execUs) {}
 
     record Report(List<BigDecimal> amounts, BigDecimal expected, BigDecimal actual,
                   BigDecimal previousActual, EventResult event, ProjectResult project) {
@@ -32,6 +33,13 @@ public interface TestRunner {
 
         public Report {
             amounts = List.copyOf(amounts);
+        }
+
+        public Report timed(long queueUs, long execUs) {
+            if (project == null) return this;
+            return new Report(amounts,expected,actual,previousActual,event,
+                    new ProjectResult(project.tests(),project.failed(),project.summary(),project.initUs(),
+                            project.prepareUs(),project.pytestUs(),queueUs,execUs));
         }
 
         @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)

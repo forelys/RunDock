@@ -1,3 +1,5 @@
+from time import perf_counter_ns
+started = perf_counter_ns()
 import ast
 import base64
 import contextlib
@@ -36,6 +38,7 @@ class Counts:
 
 
 def run():
+    preparing = perf_counter_ns()
     files = json.loads(base64.b64decode(snapshot))
     for path in ("pricing.py", "refund.py"):
         try:
@@ -49,11 +52,15 @@ def run():
     os.chdir(root)
     sys.path.insert(0, str(root))
     counts, output = Counts(), io.StringIO()
+    testing = perf_counter_ns()
     with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
         status = pytest.main(["-q", "-p", "no:cacheprovider", "--tb=short", "test_public.py"],
                              plugins=[counts])
+    done = perf_counter_ns()
     failed = max(counts.failed, int(status != 0))
-    return dict(tests=counts.tests, failed=failed, summary=output.getvalue().strip()[-700:])
+    return dict(tests=counts.tests, failed=failed, summary=output.getvalue().strip()[-700:],
+                initUs=(preparing-started)//1000, prepareUs=(testing-preparing)//1000,
+                pytestUs=(done-testing)//1000)
 
 
 print(json.dumps(dict(amounts=[], project=run())))

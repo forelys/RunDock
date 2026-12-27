@@ -35,7 +35,9 @@ final class ResourceJournal {
         Full() { super("Environment capacity exhausted"); }
     }
     record Inventory(int limit, int occupied, long creating, long ready, long queued, long running, long cleaning,
-                     long warming, long stock, long claiming) {}
+                     long warming, long stock, long claiming, long refills, long refillErrors, long refillUs) {}
+
+    private long refills, refillErrors, refillUs;
 
     synchronized Inventory inventory() {
         var rows = outstanding();
@@ -49,7 +51,7 @@ final class ResourceJournal {
                         + warm.stream().filter(r -> r.phase().equals("DRAINING")).count(),
                 warm.stream().filter(r -> r.phase().equals("WARMING")).count(),
                 warm.stream().filter(r -> r.phase().equals("STOCK")).count(),
-                rows.stream().filter(r -> r.phase.equals("CLAIMING")).count());
+                rows.stream().filter(r -> r.phase.equals("CLAIMING")).count(),refills,refillErrors,refillUs);
     }
     private final TransactionTemplate tx;
     private final WarmPool pool;
@@ -105,10 +107,16 @@ final class ResourceJournal {
             if (slot == null) return;
         }
         String cid = null;
+        long start = System.nanoTime();
         try {
             cid = docker.createWarm(slot.resource(),slot.attempt(),slot.project());
         } finally {
-            synchronized (this) { pool.finish(slot,cid); }
+            long elapsedUs = (System.nanoTime()-start)/1000;
+            synchronized (this) {
+                refillUs += elapsedUs;
+                if (cid == null) refillErrors++; else refills++;
+                pool.finish(slot,cid);
+            }
         }
     }
 
@@ -141,7 +149,13 @@ final class ResourceJournal {
         return create(active,id,mode,exercise,null);
     }
 
-    synchronized boolean create(Map<UUID, Workspace> active, UUID id, Mode mode, Exercise exercise, String owner) {
+    boolean create(Map<UUID, Workspace> active, UUID id, Mode mode, Exercise exercise, String owner) {
+        return allocate(active,id,mode,exercise,owner,System.nanoTime()).warmHit();
+    }
+
+    synchronized WorkspaceService.Created allocate(Map<UUID, Workspace> active, UUID id, Mode mode,
+                                                   Exercise exercise, String owner, long requested) {
+        long entered = System.nanoTime();
         var hit = pool.claim(id,mode,exercise,owner);
         String cid;
         if (hit != null) {
@@ -154,7 +168,8 @@ final class ResourceJournal {
         var row = outstanding().stream().filter(r -> r.id.equals(id)).findFirst().orElseThrow();
         Instant idle = clock.instant().plusSeconds(60);
         attach(active, row, cid, idle.isBefore(row.maximum) ? idle : row.maximum);
-        return hit != null;
+        return new WorkspaceService.Created(id,hit != null,(entered-requested)/1000,
+                (System.nanoTime()-entered)/1000);
     }
 
     // Internal one-shot judge. JUDGING is never reattached as a user workspace after a crash.

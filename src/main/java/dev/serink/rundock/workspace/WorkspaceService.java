@@ -26,7 +26,7 @@ class WorkspaceService {
     static final class Unsupported extends RuntimeException {}
     record SubmissionResult(boolean pending, Object body) {}
 
-    record Created(UUID workspaceId, boolean warmHit) {}
+    record Created(UUID workspaceId, boolean warmHit, long lockUs, long provisionUs) {}
     record Submission(String requestId, Scenario scenario, Integer sourceVersion) {}
     record ProjectPatch(String requestId, Integer baseVersion, List<OrderProject.Edit> edits) {}
     record Patch(String requestId, Integer baseVersion, String expression) {}
@@ -59,9 +59,9 @@ class WorkspaceService {
     Created create(Workspace.Mode mode, Exercise exercise, String owner) {
         if (exercise != Exercise.ALLOCATION && journal.isEmpty()) throw new Unsupported();
         UUID id = UUID.randomUUID();
-        if (journal.isPresent()) return new Created(id,journal.get().create(workspaces,id,mode,exercise,owner));
+        if (journal.isPresent()) return journal.get().allocate(workspaces,id,mode,exercise,owner,System.nanoTime());
         workspaces.put(id, new Workspace(id,runner,mode,clock));
-        return new Created(id,false);
+        return new Created(id,false,0,0);
     }
 
     Workspace.Status status(UUID id) { return find(id).status(); }

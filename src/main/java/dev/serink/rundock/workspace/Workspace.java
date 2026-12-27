@@ -34,6 +34,7 @@ final class Workspace implements ExecutionTarget {
     private volatile Status current;
     private java.util.function.Consumer<Status> persist = ignored -> {};
     private UUID reservedRun;
+    private long queuedAt;
     private Runnable afterCleanup = () -> {};
 
     @Override
@@ -202,6 +203,7 @@ final class Workspace implements ExecutionTarget {
         var entry = store.insert(id, key, scenario, version);
         reservedRun = entry.runId();
         transition(State.QUEUED, null);
+        queuedAt = System.nanoTime();
         return entry;
     }
 
@@ -210,6 +212,7 @@ final class Workspace implements ExecutionTarget {
         if (current.state() != State.QUEUED || !entry.runId().equals(reservedRun)
                 || !id.equals(entry.workspaceId())) throw new IllegalStateException("No matching reservation");
         reservedRun = null;
+        long queueUs = (System.nanoTime() - queuedAt) / 1000;
         transition(State.RUNNING, null);
         boolean confirmed = false;
         try {
@@ -222,7 +225,10 @@ final class Workspace implements ExecutionTarget {
             try {
                 if (entry.scenario() == Scenario.PUBLIC_V1) {
                     var code = new RevisionStore(store.database()).requireCurrent(id, entry.sourceVersion()).publicProgram();
-                    run = new Run(entry.runId(), entry.requestId(), entry.scenario(), 0, runner.testSource(code));
+                    long started = System.nanoTime();
+                    var report = runner.testSource(code);
+                    run = new Run(entry.runId(),entry.requestId(),entry.scenario(),0,
+                            report.timed(queueUs,(System.nanoTime()-started)/1000));
                 } else run = invoke(entry.runId(), entry.requestId(), entry.scenario());
             } catch (RuntimeException failure) {
                 store.complete(entry.runId(), ExecutionStore.State.UNKNOWN, null, null);
