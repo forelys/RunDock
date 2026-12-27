@@ -37,3 +37,11 @@ try {
 4. [runtime](../../src/main/java/dev/serink/rundock/runtime) 用 TestRunner 统一执行入口，具体实现处理本地样例或 SSH 与 Docker。
 
 调试时在 WorkspaceController.submit、WorkspaceService.submit 和 ExecutionDispatcher.submit 设置断点。默认模式只经过前两处，启用 mysql 后才会进入第三处。回归时同时检查 HTTP 状态、并发领取和容器释放。
+
+## 验证
+
+[第二轮轨迹](../experiments/015-bailian-repeat.json) 中，qwen3.8-flash 用 6 次工具调用完成 2 次公开执行。版本 0 退出码为 0，但 passed 为 false。模型将末项改为 `total - 2 * share`，读取版本 1 通过的报告后主动结束。会话耗时 15.344 秒，不含新容器验收。冻结版本 1 后释放旧容器，独立判分通过。两次提示不同，不能推断模型优劣或成功率。
+
+移开旧 classes 和 test-classes 后执行 `mvn.cmd -o test`，22 项通过，28 项按条件跳过。`node.exe --test pi/*.test.mjs` 通过 9 项。执行 `jdeps.exe -verbose:package -filter:package target/classes` 检查内部依赖，workspace 依赖 execution、revision 和 runtime，execution 仅依赖 runtime，无包环。
+
+开启 RUNDOCK_PI 后运行 ".\scripts\test-mysql.ps1 -WithDocker" 联合打包，MySQL、Docker 和百炼共 50 项，49 项通过，仅跳过单独启用的性能基准。包含执行与停止竞争、进程中断后核对、容器释放和真实 Pi 会话。

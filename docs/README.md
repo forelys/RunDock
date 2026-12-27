@@ -4,13 +4,14 @@
 
 ## 当前进度
 
+- [015 百炼与分包](specs/015-bailian-modules.md) 已接入百炼，复测 6 次工具调用，公开测试与新容器验收均通过。工作区、调度、版本和运行时已分包。[联调轨迹](experiments/015-bailian-repeat.json)
 - [013 并发梯度](specs/013-load.md) 真实 MySQL 与可控执行器完成 24 项，峰值 1、2、2。[012 混合容量](specs/012-capacity.md) 另测真实容器，联合打包 47 项通过，基准与 Pi 两项独立实测。013 在该次打包后定向通过。
 - [011 同事件回放](specs/011-feedback.md) 两种格式均出现旧报告误判。[010 真实 Pi](specs/010-pi.md) 两次分摊任务均通过独立验收。[009](specs/009-versioned-edit.md) 受控修改，[008](specs/008-reuse-benchmark.md) 预热实验。
 - [007](specs/007-reconcile.md) 限单控制器。[006](specs/006-stop-race.md) 运行中取消销毁工作区。[005](specs/005-execution-claim.md) 与 [003](specs/003-container-runner.md) 记录连接方式。
 
 ## 下一步 · 014 扩展练习
 
-[014 本地判分基线](specs/014-event-tasks.md) 已完成。进入 pi 目录运行 `npm.cmd test`，共 7 项通过。接下来为两题实现受限条件修改和独立容器验收，再按[评测方案](pi-evaluation.md)扩展真实配对与重复。当前只有分摊题完成真实 Pi 验收。
+[014 本地判分基线](specs/014-event-tasks.md) 已完成。进入 pi 目录运行 `npm.cmd test`，含供应商配置共 9 项通过。接下来为两题实现受限条件修改和独立容器验收，再按[评测方案](pi-evaluation.md)扩展真实配对与重复。当前只有分摊题完成真实 Pi 验收。
 
 ## 按问题查找
 
