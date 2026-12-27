@@ -1,0 +1,8 @@
+[
+  {"exercise":"ALLOCATION","format":"structured"},
+  {"exercise":"ALLOCATION","format":"text"},
+  {"exercise":"RESCHEDULE","format":"text"},
+  {"exercise":"RESCHEDULE","format":"structured"},
+  {"exercise":"DUPLICATE_REQUEST","format":"structured"},
+  {"exercise":"DUPLICATE_REQUEST","format":"text"}
+]

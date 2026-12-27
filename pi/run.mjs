@@ -1,3 +1,4 @@
+import {errorCategory,connectRetry} from './transport.mjs'
 import {exerciseSpec} from './tools.mjs'
 import {openSession} from './session.mjs'
 import {appendFileSync} from 'node:fs'
@@ -20,14 +21,9 @@ async function request(path,body) {
   if (!response.ok) throw Error('RunDock HTTP '+response.status+' at '+path)
   return response.json()
 }
-// Never persist provider response bodies or request headers.
-function errorCategory(message) {
-  if (!message) return undefined
-  const status = message.match(/\b[45]\d\d\b/)?.[0]
-  if (status) return 'provider HTTP '+status
-  if (/timeout|timed out/i.test(message)) return 'provider timeout'
-  if (/connection|fetch failed/i.test(message)) return 'provider connection failure'
-  return 'provider request failed'
+// This process owns a single isolated Pi session.
+if (process.env.RUNDOCK_PAIRS === 'true') {
+  globalThis.fetch = connectRetry(globalThis.fetch, log)
 }
 let count=0
 const {session,close} = await openSession(dir, request, log, format, exercise)
@@ -39,7 +35,10 @@ try {
   log({exercise,provider:session.model.provider,model:session.model.id,tools:session.getActiveToolNames(),format})
   await session.prompt(exerciseSpec(exercise).prompt+
     'First read_file, run_tests on the initial version, and get_result with the exact returned runId. Then apply_patch to change the return expression. '+
-    'Run tests again on the new version and get_result. Stop when passed. Reply briefly stating the verified version or uncertainty. '+
+    'Run tests again on the new version and get_result. Stop when passed. '+
+    (process.env.RUNDOCK_PAIRS==='true'
+      ? 'Final answer must be exactly PASS vN (replace N with the integer version you verified) or UNKNOWN if not verified. '
+      : 'Reply briefly stating the verified version or uncertainty. ')+
     (session.model.provider==='bailian'
       ? 'Once report.passed is true your next response MUST be plain text. Do not call any more tools or rewrite an equivalent expression.'
       : '/no_think'))

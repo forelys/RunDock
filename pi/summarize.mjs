@@ -1,8 +1,9 @@
 import {verifiedRepair} from './repair.mjs'
 import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
 
-for (const dir of process.argv.slice(2)) {
+export function summarize(dir) {
   const read = file=>readFileSync(join(dir,file),'utf8')
   const events = read('trace.jsonl').trim().split(/\r?\n/).map(line => JSON.parse(line))
   const judge = existsSync(join(dir,'judge.json')) ? JSON.parse(read('judge.json')) : {accepted:null,runs:null}
@@ -22,8 +23,13 @@ for (const dir of process.argv.slice(2)) {
   }))
   const evidence = steps.filter(s=>s.name==='get_result' && s.version===frozen.version
     && s.state==='FINISHED' && s.exitCode===0).at(-1)
-  console.log(JSON.stringify({exercise:events[0].exercise,provider:events[0].provider,model:events[0].model,format:events[0].format,steps,version:frozen.version,
+  return {exercise:events[0].exercise,provider:events[0].provider,model:events[0].model,format:events[0].format,steps,version:frozen.version,
     publicPass:evidence?.passed??null,verifiedRepair:verifiedRepair(steps,frozen,judge.accepted,end.stop),
     answer:end.answer?.replace(/<think>[\s\S]*?<\/think>/g,'').trim(),stop:end.stop,error:end.error,
-    ms:end.ms,calls:end.calls,tokens:end.tokens,...judge},null,2))
+    connections:events.filter(e=>e.connectRetry).map(({ms,code,connectRetry})=>({ms,code,connectRetry})),
+    ms:end.ms,calls:end.calls,tokens:end.tokens,...judge}
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  for (const dir of process.argv.slice(2)) console.log(JSON.stringify(summarize(dir),null,2))
 }

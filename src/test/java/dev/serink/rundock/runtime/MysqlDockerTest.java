@@ -5,6 +5,9 @@ import dev.serink.rundock.revision.Exercise;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.params.provider.Arguments;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -55,6 +58,43 @@ class MysqlDockerTest {
     private void runPi(Exercise exercise) throws Exception {
         String format = System.getenv().getOrDefault("RUNDOCK_FORMAT", "structured");
         var dir = java.nio.file.Files.createTempDirectory(java.nio.file.Path.of("target"), "pi-trial-").toAbsolutePath();
+        runPi(exercise, format, dir, false);
+    }
+
+    static java.util.stream.Stream<Arguments> feedbackPairs() throws java.io.IOException {
+        var plan = new com.fasterxml.jackson.databind.ObjectMapper().readTree(Path.of("pi/plan.json").toFile());
+        var batch = Files.createTempDirectory(Path.of("target"), "pi-pairs-").toAbsolutePath();
+        Files.writeString(batch.resolve("plan.json"), plan.toString());
+        var selection = System.getenv().getOrDefault("RUNDOCK_PAIR_SLOTS", "1,2,3,4,5,6");
+        if (!selection.matches("[1-6](,[1-6])*")) throw new IllegalArgumentException("Invalid slots");
+        var slots = java.util.Arrays.stream(selection.split(",")).map(Integer::valueOf).toList();
+        if (!slots.equals(slots.stream().distinct().sorted().toList()))
+            throw new IllegalArgumentException("Select slots in plan order, without repeats");
+        Files.writeString(batch.resolve("slots.json"), slots.toString());
+        return slots.stream().map(number -> {
+            int i = number - 1;
+            var slot = plan.get(i);
+            return Arguments.of(Exercise.valueOf(slot.required("exercise").asText()),
+                    slot.required("format").asText(), batch.resolve(Integer.toString(i + 1)));
+        });
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.MethodSource("feedbackPairs")
+    @org.junit.jupiter.api.parallel.Execution(org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD)
+    @EnabledIfEnvironmentVariable(named = "RUNDOCK_PAIRS", matches = "true")
+    void pairedPi(Exercise exercise, String format, Path dir) throws Exception {
+        Files.createDirectory(dir);
+        Files.writeString(dir.resolve("started"), java.time.Instant.now().toString());
+        try {
+            runPi(exercise, format, dir, true);
+            Files.writeString(dir.resolve("complete"), "ok");
+        } finally {
+            Files.writeString(dir.resolve("ended"), java.time.Instant.now().toString());
+        }
+    }
+
+    private void runPi(Exercise exercise, String format, Path dir, boolean paired) throws Exception {
         var created = http.postForEntity("/workspaces?exercise=" + exercise, null, JsonNode.class);
         assertThat(created.getStatusCode().value()).isEqualTo(201);
         var id = UUID.fromString(created.getBody().path("workspaceId").asText());
@@ -68,6 +108,11 @@ class MysqlDockerTest {
         environment.keySet().removeIf(key -> !java.util.Set.of("SYSTEMROOT","PATH","TEMP","TMP","WINDIR","PATHEXT",
                 "RUNDOCK_PROVIDER","RUNDOCK_QWEN_ENV","QWEN_MODEL_ID","QWEN_API_KEY")
                 .contains(key.toUpperCase(java.util.Locale.ROOT)));
+        if (paired) {
+            environment.put("RUNDOCK_PROVIDER", "bailian");
+            environment.put("QWEN_MODEL_ID", "qwen3.8-flash");
+            environment.put("RUNDOCK_PAIRS", "true");
+        }
         for (String key : new String[]{"HOME","USERPROFILE","PI_CODING_AGENT_DIR"}) environment.put(key,dir.toString());
         Process child = null;
         try {
