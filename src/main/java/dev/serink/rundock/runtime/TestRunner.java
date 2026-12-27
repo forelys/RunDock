@@ -22,10 +22,12 @@ public interface TestRunner {
 
     record EventResult(boolean expected, boolean actual) {}
 
+    record ProjectResult(int tests, int failed, String summary) {}
+
     record Report(List<BigDecimal> amounts, BigDecimal expected, BigDecimal actual,
-                  BigDecimal previousActual, EventResult event) {
+                  BigDecimal previousActual, EventResult event, ProjectResult project) {
         public Report(List<BigDecimal> amounts, BigDecimal expected, BigDecimal actual, BigDecimal previousActual) {
-            this(amounts, expected, actual, previousActual, null);
+            this(amounts, expected, actual, previousActual, null, null);
         }
 
         public Report {
@@ -34,6 +36,7 @@ public interface TestRunner {
 
         @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
         public boolean isPassed() {
+            if (project != null) return project.tests() > 0 && project.failed() == 0;
             if (event != null) return event.expected() == event.actual();
             return expected.compareTo(actual) == 0;
         }

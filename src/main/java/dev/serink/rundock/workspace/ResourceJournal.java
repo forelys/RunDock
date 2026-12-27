@@ -74,7 +74,8 @@ final class ResourceJournal {
 
     synchronized void create(Map<UUID, Workspace> active, UUID id, Mode mode, Exercise exercise) {
         UUID attempt = intent(id, mode, exercise);
-        String cid = docker.createOwned(id, attempt);
+        String cid = exercise == Exercise.ORDER_PROJECT
+                ? docker.createProject(id, attempt) : docker.createOwned(id, attempt);
         var row = outstanding().stream().filter(r -> r.id.equals(id)).findFirst().orElseThrow();
         Instant idle = clock.instant().plusSeconds(60);
         attach(active, row, cid, idle.isBefore(row.maximum) ? idle : row.maximum);

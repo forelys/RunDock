@@ -4,6 +4,8 @@ import dev.serink.rundock.revision.Exercise;
 import dev.serink.rundock.revision.RevisionStore;
 
 import java.util.List;
+import java.util.Map;
+import dev.serink.rundock.revision.OrderProject;
 import java.util.UUID;
 
 import dev.serink.rundock.runtime.TestRunner.Scenario;
@@ -61,6 +63,30 @@ class WorkspaceController {
 
     @GetMapping("/{id}/source")
     RevisionStore.Source source(@PathVariable UUID id) { return service.source(id); }
+
+    @GetMapping("/{id}/files")
+    Map<String,?> files(@PathVariable UUID id, @RequestParam(required = false) String path) {
+        var snapshot = service.source(id);
+        var files = snapshot.files();
+        if (files == null || (path != null && !files.containsKey(path)))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown project file");
+        if (path == null) return Map.of("version", snapshot.version(), "paths", files.keySet(),
+                "writable", OrderProject.WRITABLE);
+        return Map.of("version", snapshot.version(), "path", path, "content", files.get(path));
+    }
+
+    @PostMapping("/{id}/files")
+    Map<String,?> edit(@PathVariable UUID id, @RequestBody WorkspaceService.ProjectPatch body) {
+        validateKey(body.requestId());
+        if (body.baseVersion() == null || body.baseVersion() < 0)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        try {
+            var snapshot = service.edit(id,body);
+            return Map.of("version", snapshot.version(), "changed", OrderProject.changes(snapshot.files()).keySet());
+        } catch (IllegalArgumentException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid project patch");
+        }
+    }
 
     @PostMapping("/{id}/patch")
     RevisionStore.Source patch(@PathVariable UUID id, @RequestBody WorkspaceService.Patch body) {

@@ -4,6 +4,10 @@
 
 Pi 与 Spring Boot 在 Windows 宿主机上通过回环 HTTP 通信。Java 通过 SSH 管理 Ubuntu 虚拟机上的 Docker，测试使用 Windows 上的临时 MySQL 实例。远程执行指控制器跨网络调用虚拟机里的运行时，未验证跨公网部署。联合联调证据见 [007 故障恢复](specs/007-reconcile.md) 和 [016 真实配对](specs/016-pairs.md)。
 
+## 订单项目执行环境
+
+在同一 Ubuntu 节点构建 [rundock-project:1](../scripts/project.Dockerfile)，基于 python:3.12-alpine 单独安装 pytest 8.3.5 及依赖。构建需要依赖源，执行使用本地镜像、禁网、只读根目录、非特权用户和 4 MiB 的 /work 临时盘。原有三题仍用基础镜像。实测见 [017～019](specs/017-019-project.md)。
+
 ## 初期分项验证记录
 
 2026-12-22 在 Windows 主机与一台 Ubuntu 虚拟机上分别验证。主机运行 Java 服务，虚拟机通过 SSH 执行固定的 Docker 测试。尚未把 Java 的 TestRunner 接到容器，也没有给 Docker 守护进程新增网络监听。

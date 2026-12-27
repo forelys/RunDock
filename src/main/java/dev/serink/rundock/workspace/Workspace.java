@@ -113,6 +113,14 @@ final class Workspace implements ExecutionTarget {
         if (state != State.READY) throw new Released();
     }
 
+    synchronized RevisionStore.Source edit(RevisionStore versions, WorkspaceService.ProjectPatch body) {
+        requireIdle();
+        int previous = versions.read(id).version();
+        var source = versions.edit(id, body.requestId(), body.baseVersion(), body.edits());
+        if (source.version() > previous) ready();
+        return source;
+    }
+
     synchronized RevisionStore.Source patch(RevisionStore versions, String key, int base, String expression) {
         requireIdle();
         int previous = versions.read(id).version();

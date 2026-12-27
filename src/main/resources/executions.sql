@@ -37,3 +37,13 @@ CREATE TABLE IF NOT EXISTS rundock_freeze (
     workspace_id CHAR(36) PRIMARY KEY,
     revision INT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=ascii COLLATE=ascii_bin;
+
+CREATE TABLE IF NOT EXISTS rundock_project (
+    workspace_id CHAR(36) NOT NULL,
+    revision INT NOT NULL,
+    request_id VARCHAR(64) NOT NULL,
+    edits TEXT NOT NULL,
+    changed_files TEXT NOT NULL,
+    PRIMARY KEY(workspace_id,revision),
+    UNIQUE KEY project_once(workspace_id,request_id)
+) ENGINE=InnoDB DEFAULT CHARSET=ascii COLLATE=ascii_bin;

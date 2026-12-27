@@ -3,7 +3,7 @@ package dev.serink.rundock.revision;
 import java.util.regex.Pattern;
 
 public enum Exercise {
-    ALLOCATION, RESCHEDULE, DUPLICATE_REQUEST;
+    ALLOCATION, RESCHEDULE, DUPLICATE_REQUEST, ORDER_PROJECT;
 
     private static final Pattern COMPARISON = Pattern.compile(
             "(saved|incoming) *(==|!=|>=|<=|>|<) *(saved|incoming)");
@@ -13,6 +13,7 @@ public enum Exercise {
     public String initial() { return this == ALLOCATION ? "share" : "True"; }
 
     public String render(String expression) {
+        if (this == ORDER_PROJECT) throw new IllegalArgumentException("Use project files");
         if (this == ALLOCATION) return AllocationSource.render(expression);
         if (expression == null || expression.length() > 96) throw new IllegalArgumentException();
         var grammar = this == RESCHEDULE ? COMPARISON : MEMBERSHIP;

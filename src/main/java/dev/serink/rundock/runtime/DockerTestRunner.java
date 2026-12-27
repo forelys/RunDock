@@ -31,14 +31,22 @@ public final class DockerTestRunner implements TestRunner {
         createOwned(id, UUID.randomUUID());
     }
 
+    public String createProject(UUID id, UUID attempt) {
+        return createOwned(id,attempt,"rundock-project:1");
+    }
+
     public String createOwned(UUID id, UUID attempt) {
+        return createOwned(id,attempt,"python:3.12-alpine");
+    }
+
+    private String createOwned(UUID id, UUID attempt, String image) {
         var result = ssh.run("docker run -d --rm --pull=never --network none --read-only "
                 + "--user 65534:65534 --cap-drop ALL --security-opt=no-new-privileges "
                 + "--cpus 0.5 --memory 128m --pids-limit 32 "
                 + "--tmpfs /work:rw,noexec,nosuid,nodev,size=4m,mode=1777 "
                 + "--label dev.serink.rundock.undefined.project=rundock --label dev.serink.rundock.undefined.attempt=" + attempt
                 + " --label " + LABEL + id + " --name rundock-" + id
-                + " --entrypoint /bin/sleep python:3.12-alpine 300", EMPTY);
+                + " --entrypoint /bin/sleep " + image + " 300", EMPTY);
         if (result.code() != 0 || !result.stdout().matches("[a-f0-9]{64}")) {
             throw new Unavailable("Docker creation failed");
         }
@@ -67,6 +75,13 @@ public final class DockerTestRunner implements TestRunner {
         if (result.code() != 0 || scenario == Scenario.EXIT_7) throw new Unavailable("Docker execution failed");
         try {
             Report report = reader.readValue(result.stdout());
+            if (report != null && report.project() != null) {
+                var resultInfo = report.project();
+                if (scenario == Scenario.PUBLIC_V1 && report.amounts().isEmpty() && report.event() == null
+                        && resultInfo.tests() >= 0 && resultInfo.failed() >= 0 && resultInfo.summary() != null)
+                    return report;
+                throw new Unavailable("Invalid project report");
+            }
             if (scenario == Scenario.PUBLIC_V1 && report != null && report.event() != null
                     && report.amounts().isEmpty()) return report;
             if (report != null && report.event() == null && report.expected() != null && report.actual() != null

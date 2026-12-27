@@ -1,6 +1,7 @@
 package dev.serink.rundock.workspace;
 
 import dev.serink.rundock.revision.Exercise;
+import dev.serink.rundock.revision.OrderProject;
 import dev.serink.rundock.execution.ExecutionDispatcher;
 import dev.serink.rundock.execution.ExecutionStore;
 import dev.serink.rundock.revision.RevisionStore;
@@ -27,6 +28,7 @@ class WorkspaceService {
 
     record Created(UUID workspaceId) {}
     record Submission(String requestId, Scenario scenario, Integer sourceVersion) {}
+    record ProjectPatch(String requestId, Integer baseVersion, List<OrderProject.Edit> edits) {}
     record Patch(String requestId, Integer baseVersion, String expression) {}
 
     private final Map<UUID, Workspace> workspaces = new ConcurrentHashMap<>();
@@ -111,6 +113,12 @@ class WorkspaceService {
     RevisionStore.Source source(UUID id) {
         find(id).requireIdle();
         return revisions().read(id);
+    }
+
+    RevisionStore.Source edit(UUID id, ProjectPatch body) {
+        var workspace = find(id);
+        workspace.requireIdle();
+        return workspace.edit(revisions(), body);
     }
 
     RevisionStore.Source patch(UUID id, Patch body) {
