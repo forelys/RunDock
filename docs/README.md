@@ -9,9 +9,11 @@
 - [011 同事件回放](specs/011-feedback.md) 两种格式均出现旧报告误判。[010 真实 Pi](specs/010-pi.md) 两次分摊任务均通过独立验收。[009](specs/009-versioned-edit.md) 受控修改，[008](specs/008-reuse-benchmark.md) 预热实验。
 - [007](specs/007-reconcile.md) 限单控制器。[006](specs/006-stop-race.md) 运行中取消销毁工作区。[005](specs/005-execution-claim.md) 与 [003](specs/003-container-runner.md) 记录连接方式。
 
-## 下一步 · 014 扩展练习
+- [014 事件题](specs/014-event-tasks.md) 两题均完成真实修改、公开复测及全新容器验收。[三次百炼会话](experiments/014-event-trials.json) 含一次改期题请求失败。复用旧库前核对 exercise 列。
 
-[014 本地判分基线](specs/014-event-tasks.md) 已完成。进入 pi 目录运行 `npm.cmd test`，含供应商配置共 9 项通过。接下来为两题实现受限条件修改和独立容器验收，再按[评测方案](pi-evaluation.md)扩展真实配对与重复。当前只有分摊题完成真实 Pi 验收。
+## 下一步 · 三题反馈配对
+
+进入 pi 目录运行 `npm.cmd test`，当前 11 项通过。按[评测方案](pi-evaluation.md)先固定模型、三题提示、重复次数和工具预算，再交替运行 structured 与 text。已有会话只用于链路验证。
 
 ## 按问题查找
 

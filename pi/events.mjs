@@ -1,3 +1,4 @@
+import cases from '../src/test/resources/event-cases.json' with {type:'json'}
 // Test-side fixtures only. Never include private cases in a model prompt.
 export const exercises = [
   {
@@ -5,14 +6,14 @@ export const exercises = [
     initial:()=>true,
     reference:(saved,incoming)=>incoming>saved,
     publicCases:[[[3,2],false]],
-    privateCases:[[[2,2],false],[[1,5],true],[[21,10],false],[[0,1],true]]
+    privateCases:cases.RESCHEDULE
   },
   {
     id:'duplicate-request',
     initial:()=>true,
     reference:(seen,id)=>!seen.includes(id),
     publicCases:[[[['a'],'a'],false]],
-    privateCases:[[[[],'b'],true],[[['a','b'],'b'],false],[[['a'],'A'],true],[[['ab'],'a'],true]]
+    privateCases:cases.DUPLICATE_REQUEST
   }
 ]
 

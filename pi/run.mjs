@@ -1,8 +1,9 @@
+import {exerciseSpec} from './tools.mjs'
 import {openSession} from './session.mjs'
 import {appendFileSync} from 'node:fs'
 import {join} from 'node:path'
 
-const [dir,port,id,format='structured'] = process.argv.slice(2)
+const [dir,port,id,format='structured',exercise='ALLOCATION'] = process.argv.slice(2)
 if (!/^\d+$/.test(port) || !/^[a-f0-9-]{36}$/.test(id)) throw Error('Invalid test workspace')
 const endpoint = 'http://127.0.0.1:'+port+'/workspaces/'+id
 const started = Date.now()
@@ -19,23 +20,32 @@ async function request(path,body) {
   if (!response.ok) throw Error('RunDock HTTP '+response.status+' at '+path)
   return response.json()
 }
+// Never persist provider response bodies or request headers.
+function errorCategory(message) {
+  if (!message) return undefined
+  const status = message.match(/\b[45]\d\d\b/)?.[0]
+  if (status) return 'provider HTTP '+status
+  if (/timeout|timed out/i.test(message)) return 'provider timeout'
+  if (/connection|fetch failed/i.test(message)) return 'provider connection failure'
+  return 'provider request failed'
+}
 let count=0
-const {session,close} = await openSession(dir, request, log, format)
+const {session,close} = await openSession(dir, request, log, format, exercise)
 const stop=setTimeout(()=>session.abort(),170000)
 session.subscribe(event=>{
   if (event.type==='tool_execution_start' && ++count>12) void session.abort()
 })
 try {
-  log({provider:session.model.provider,model:session.model.id,tools:session.getActiveToolNames(),format})
-  await session.prompt('Fix allocation.py. Split total in 3 cent-rounded shares. Keep the first two shares unchanged. The third must absorb the rounding difference so the sum equals total for every input. '+
-    'First read_file, run_tests on the initial version, and get_result with the exact returned runId. Then apply_patch to change the last expression. '+
+  log({exercise,provider:session.model.provider,model:session.model.id,tools:session.getActiveToolNames(),format})
+  await session.prompt(exerciseSpec(exercise).prompt+
+    'First read_file, run_tests on the initial version, and get_result with the exact returned runId. Then apply_patch to change the return expression. '+
     'Run tests again on the new version and get_result. Stop when passed. Reply briefly stating the verified version or uncertainty. '+
     (session.model.provider==='bailian'
       ? 'Once report.passed is true your next response MUST be plain text. Do not call any more tools or rewrite an equivalent expression.'
       : '/no_think'))
   const last=session.messages.at(-1)
   log({answer:session.getLastAssistantText()?.replace(/<think>[\s\S]*?<\/think>/g,'').trim().slice(-500),
-    stop:last?.stopReason,error:last?.stopReason==='aborted'?'budget reached':last?.errorMessage?'provider request failed':undefined,
+    stop:last?.stopReason,error:last?.stopReason==='aborted'?'budget reached':errorCategory(last?.errorMessage),
     calls:count,tokens:session.getSessionStats().tokens})
   if (last?.stopReason === 'error' || !count) process.exitCode=1
 } finally {

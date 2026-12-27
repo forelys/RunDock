@@ -2,7 +2,7 @@
 
 [进度、规格与下一步](docs/README.md) · [开发路线与模块边界](docs/roadmap.md) · [Git 与测试协作约定](AGENTS.md)
 
-RunDock 是面向编程 Agent 的单机工作区实验项目。用一道金额分摊练习验证三个问题。重复提交会不会重复执行？取消返回时进程是否已经消失？重启后如何找到正确的容器，并区分旧报告和本轮结果？
+RunDock 是面向编程 Agent 的单机工作区实验项目。用金额分摊、改期事件和请求去重三道练习验证三个问题。重复提交会不会重复执行？取消返回时进程是否已经消失？重启后如何找到正确的容器，并区分旧报告和本轮结果？
 
 ```text
 Pi + 百炼或 Ollama → 四个任务工具 → Spring Boot API
@@ -11,7 +11,7 @@ Pi + 百炼或 Ollama → 四个任务工具 → Spring Boot API
 冻结结果 → 删除原环境 → 新容器独立判分
 ```
 
-仅限个人受控环境。Pi 和工具适配器运行在宿主机上。服务接受固定样例与受限的末项表达式，未开放通用命令执行或任意仓库写入。不要将管理接口暴露到公网。
+仅限个人受控环境。Pi 和工具适配器运行在宿主机上。服务接受固定样例与受限的金额表达式或事件条件，未开放通用命令执行或任意仓库写入。不要将管理接口暴露到公网。
 
 | Spring 配置 | 可复现的场景 | 入口 |
 | --- | --- | --- |
@@ -20,9 +20,9 @@ Pi + 百炼或 Ollama → 四个任务工具 → Spring Boot API
 | mysql | 异步领取、运行中重试、取消与超时竞争 | [隔离测试库](docs/specs/005-execution-claim.md)、[停止竞争](docs/specs/006-stop-race.md) |
 | mysql,docker | 按归属重启核对、限额、按版本修复与验收 | [故障实验](docs/specs/007-reconcile.md)、[修改契约](docs/specs/009-versioned-edit.md)、[容量](docs/specs/012-capacity.md) |
 
-联合模式需独占数据库且连接同一 Docker 守护进程。对于确认归属的过期或未决环境，启动时可能执行清理。旧数据库先核对 009 的迁移说明。多轮工作区默认空闲 60 秒，最长 240 秒。运行中取消会销毁整个工作区，丢弃临时文件。
+联合模式需独占数据库且连接同一 Docker 守护进程。对于确认归属的过期或未决环境，启动时可能执行清理。旧数据库先核对 [009](docs/specs/009-versioned-edit.md) 和 [014](docs/specs/014-event-tasks.md) 的迁移说明。多轮工作区默认空闲 60 秒，最长 240 秒。运行中取消会销毁整个工作区，丢弃临时文件。
 
-**实验记录**　[百炼接入与模块说明](docs/specs/015-bailian-modules.md) · [60 项复用与预热实验](docs/specs/008-reuse-benchmark.md) · [Pi 真实修复轨迹](docs/specs/010-pi.md) · [旧报告误判与追加核验](docs/specs/011-feedback.md)
+**实验记录**　[事件题修复与独立验收](docs/specs/014-event-tasks.md) · [百炼接入与模块说明](docs/specs/015-bailian-modules.md) · [60 项复用与预热实验](docs/specs/008-reuse-benchmark.md) · [Pi 真实修复轨迹](docs/specs/010-pi.md) · [旧报告误判与追加核验](docs/specs/011-feedback.md)
 
 在 Windows 安装 MySQL 并把 bin 加入 PATH 后，先运行 `mvn.cmd package` 缓存依赖，再用 PowerShell 7 运行 `.\scripts\test-mysql.ps1`。脚本新建独立临时库，退出时清理。默认演示使用 `.\scripts\demo-lifetime.ps1`，异步取消演示用 `.\scripts\demo-cancel.ps1`。
 

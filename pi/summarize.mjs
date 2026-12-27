@@ -1,11 +1,12 @@
-import {readFileSync} from 'node:fs'
+import {verifiedRepair} from './repair.mjs'
+import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 
 for (const dir of process.argv.slice(2)) {
   const read = file=>readFileSync(join(dir,file),'utf8')
   const events = read('trace.jsonl').trim().split(/\r?\n/).map(line => JSON.parse(line))
-  const judge = JSON.parse(read('judge.json'))
-  const frozen = JSON.parse(read('frozen.json'))
+  const judge = existsSync(join(dir,'judge.json')) ? JSON.parse(read('judge.json')) : {accepted:null,runs:null}
+  const frozen = existsSync(join(dir,'frozen.json')) ? JSON.parse(read('frozen.json')) : {version:null}
   const end = events.at(-1)
   const ids = new Map()
   function alias(id) {
@@ -21,7 +22,8 @@ for (const dir of process.argv.slice(2)) {
   }))
   const evidence = steps.filter(s=>s.name==='get_result' && s.version===frozen.version
     && s.state==='FINISHED' && s.exitCode===0).at(-1)
-  console.log(JSON.stringify({provider:events[0].provider,model:events[0].model,format:events[0].format,steps,version:frozen.version,
-    publicPass:evidence?.passed??null,answer:end.answer?.replace(/<think>[\s\S]*?<\/think>/g,'').trim(),stop:end.stop,error:end.error,
+  console.log(JSON.stringify({exercise:events[0].exercise,provider:events[0].provider,model:events[0].model,format:events[0].format,steps,version:frozen.version,
+    publicPass:evidence?.passed??null,verifiedRepair:verifiedRepair(steps,frozen,judge.accepted,end.stop),
+    answer:end.answer?.replace(/<think>[\s\S]*?<\/think>/g,'').trim(),stop:end.stop,error:end.error,
     ms:end.ms,calls:end.calls,tokens:end.tokens,...judge},null,2))
 }

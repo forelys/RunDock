@@ -1,7 +1,9 @@
 package dev.serink.rundock.runtime;
 
 import dev.serink.rundock.execution.ExecutionStore;
-import dev.serink.rundock.revision.AllocationSource;
+import dev.serink.rundock.revision.Exercise;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.Map;
 import java.util.UUID;
@@ -32,15 +34,34 @@ class MysqlDockerTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "RUNDOCK_PI", matches = "true")
     void piSession() throws Exception {
+        runPi(Exercise.ALLOCATION);
+    }
+
+    static java.util.stream.Stream<Exercise> eventTasks() {
+        String selection = System.getenv("RUNDOCK_EVENT_PI");
+        if ("true".equals(selection)) return java.util.stream.Stream.of(Exercise.RESCHEDULE, Exercise.DUPLICATE_REQUEST);
+        var task = Exercise.valueOf(selection);
+        if (task == Exercise.ALLOCATION) throw new IllegalArgumentException("Use piSession for allocation");
+        return java.util.stream.Stream.of(task);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.MethodSource("eventTasks")
+    @EnabledIfEnvironmentVariable(named = "RUNDOCK_EVENT_PI", matches = ".+")
+    void eventPi(Exercise exercise) throws Exception {
+        runPi(exercise);
+    }
+
+    private void runPi(Exercise exercise) throws Exception {
         String format = System.getenv().getOrDefault("RUNDOCK_FORMAT", "structured");
         var dir = java.nio.file.Files.createTempDirectory(java.nio.file.Path.of("target"), "pi-trial-").toAbsolutePath();
-        var created = http.postForEntity("/workspaces", null, JsonNode.class);
+        var created = http.postForEntity("/workspaces?exercise=" + exercise, null, JsonNode.class);
         assertThat(created.getStatusCode().value()).isEqualTo(201);
         var id = UUID.fromString(created.getBody().path("workspaceId").asText());
         var root = "/workspaces/" + id;
         String expression;
         var builder = new ProcessBuilder("node.exe", java.nio.file.Path.of("pi/run.mjs").toAbsolutePath().toString(),
-                dir.toString(), String.valueOf(java.net.URI.create(http.getRootUri()).getPort()), id.toString(), format);
+                dir.toString(), String.valueOf(java.net.URI.create(http.getRootUri()).getPort()), id.toString(), format, exercise.name());
         builder.directory(dir.toFile());
         builder.redirectErrorStream(true).redirectOutput(dir.resolve("process.log").toFile());
         var environment = builder.environment();
@@ -62,6 +83,7 @@ class MysqlDockerTest {
             var source = http.getForObject(root + "/source", JsonNode.class);
             var version = source.path("version").asInt(-1);
             var frozen = http.postForObject(root + "/freeze?version=" + version,null,JsonNode.class);
+            assertThat(frozen.path("exercise").asText()).isEqualTo(exercise.name());
             expression = frozen.get("expression").asText();
             java.nio.file.Files.writeString(dir.resolve("frozen.json"), frozen.toString());
         } finally {
@@ -69,7 +91,7 @@ class MysqlDockerTest {
             http.delete(root);
         }
         assertThat(docker.exists(id)).isFalse();
-        boolean accepted = independentCheck(expression);
+        boolean accepted = independentCheck(exercise, expression);
         java.nio.file.Files.writeString(dir.resolve("judge.json"), mapperResult(accepted, store.history(id).size()));
         assertThat(java.nio.file.Files.exists(dir.resolve("trace.jsonl"))).isTrue();
     }
@@ -117,8 +139,8 @@ class MysqlDockerTest {
             http.delete(root);
         }
         assertThat(docker.exists(id)).isFalse();
-        assertThat(independentCheck(expression)).isTrue();
-        assertThat(independentCheck("total - 2 * share + (total * (9 + 1) - 1)")).isFalse();
+        assertThat(independentCheck(Exercise.ALLOCATION, expression)).isTrue();
+        assertThat(independentCheck(Exercise.ALLOCATION, "total - 2 * share + (total * (9 + 1) - 1)")).isFalse();
     }
 
     private ExecutionStore.Execution runPublic(String root, UUID id, int version) {
@@ -137,28 +159,67 @@ class MysqlDockerTest {
                 http.getForObject(root, JsonNode.class).path("state").asText().equals("READY"));
     }
 
-    private boolean independentCheck(String expression) {
+    @ParameterizedTest
+    @EnumSource(value = Exercise.class, names = {"RESCHEDULE", "DUPLICATE_REQUEST"})
+    void publicPassCanStillFailHiddenCases(Exercise task) {
+        var created = http.postForObject("/workspaces?exercise=" + task, null, JsonNode.class);
+        var id = UUID.fromString(created.path("workspaceId").asText());
+        String root = "/workspaces/" + id;
+        String expression;
+        try {
+            assertThat(runPublic(root, id, 0).report().isPassed()).isFalse();
+            var patch = Map.of("baseVersion", 0, "expression", "False", "requestId", "constant");
+            assertThat(http.postForEntity(root + "/patch", patch, JsonNode.class).getStatusCode().value()).isEqualTo(200);
+            assertThat(runPublic(root, id, 1).report().isPassed()).isTrue();
+            expression = http.postForObject(root + "/freeze?version=1", null, JsonNode.class)
+                    .get("expression").asText();
+        } finally {
+            http.delete(root);
+        }
+        assertThat(docker.exists(id)).isFalse();
+        assertThat(independentCheck(task, expression)).isFalse();
+        String reference = task == Exercise.RESCHEDULE ? "incoming > saved" : "request_id not in seen";
+        assertThat(independentCheck(task, reference)).isTrue();
+    }
+
+    private boolean independentCheck(Exercise task, String expression) {
         UUID id = UUID.randomUUID();
         UUID attempt = UUID.randomUUID();
         String cid = docker.createOwned(id, attempt);
         try {
-            String program = AllocationSource.render(expression) + """
+            String program = task.render(expression) + """
 
                     from pathlib import Path
                     assert not Path('/work/last-actual').exists()
-                    for cents, expected in [(10,[3,3,4]),(12,[4,4,4]),(11,[4,4,3]),(1,[0,0,1])]:
-                        if allocate(Decimal(cents)/100) != [Decimal(x)/100 for x in expected]:
-                            print("wrong")
-                            break
-                    else:
-                        print("passed")
-                    """;
+                    """ + hiddenCheck(task);
             var result = ssh.run("docker exec -i " + cid + " python -I -B -",
                     program.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             assertThat(result.code()).isZero();
             return result.stdout().equals("passed");
         } finally {
             docker.removeOwned(id,attempt,cid);
+        }
+    }
+
+    private String hiddenCheck(Exercise task) {
+        if (task == Exercise.ALLOCATION) return """
+                for cents, expected in [(10,[3,3,4]),(12,[4,4,4]),(11,[4,4,3]),(1,[0,0,1])]:
+                    if allocate(Decimal(cents)/100) != [Decimal(x)/100 for x in expected]:
+                        print("wrong")
+                        break
+                else:
+                    print("passed")
+                """;
+        try (var input = getClass().getResourceAsStream("/event-cases.json")) {
+            var cases = new com.fasterxml.jackson.databind.ObjectMapper().readTree(input).required(task.name());
+            assertThat(cases.size()).isPositive();
+            return """
+                    import json
+                    cases = json.loads(r'''%s''')
+                    print("passed" if all(accept(*args) is expected for args, expected in cases) else "wrong")
+                    """.formatted(cases);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
         }
     }
 

@@ -3,7 +3,8 @@ import { verify } from './feedback.mjs'
 import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 
-export function createTools(request, trace = () => {}, format = 'structured') {
+export function createTools(request, trace = () => {}, format = 'structured', exercise = 'ALLOCATION') {
+  const task = exerciseSpec(exercise)
   const version = Type.Integer({minimum:0})
   const key = call => createHash('sha256').update(call).digest('hex')
   const tool = (name, description, args, invoke) => ({
@@ -23,9 +24,9 @@ export function createTools(request, trace = () => {}, format = 'structured') {
     }
   })
   return [
-    tool('read_file','Read allocation.py and its current version.',{},
+    tool('read_file','Read '+task.file+' and its current version.',{},
       () => request('/source')),
-    tool('apply_patch','Replace ONLY the last amount expression. Use total, share, single digits, parentheses, + - *. No other syntax.',
+    tool('apply_patch',task.patch,
       {baseVersion:version, expression:Type.String({minLength:1,maxLength:96})},
       (input, requestId) => request('/patch',{...input,requestId})),
     tool('run_tests','Start public tests on this version. Use get_result on the returned runId.',{version},
@@ -50,4 +51,25 @@ export function createTools(request, trace = () => {}, format = 'structured') {
 
 export function renderLog(r) {
   return Object.entries(r).map(([k,v]) => k+'='+JSON.stringify(v)).join('\n')
+}
+
+export function exerciseSpec(exercise) {
+  switch (exercise) {
+    case 'ALLOCATION': return {
+      file:'allocation.py',
+      patch:'Replace ONLY the last amount expression. Use total, share, single digits, parentheses, + - *. No other syntax.',
+      prompt:'Fix allocation.py. Split total in 3 cent-rounded shares. Keep the first two shares unchanged. The third must absorb the rounding difference so the sum equals total for every input. '
+    }
+    case 'RESCHEDULE': return {
+      file:'reschedule.py',
+      patch:'Replace the return expression with one Python comparison using saved and incoming, or a boolean literal. No statements.',
+      prompt:'Fix reschedule.py. Accept a rescheduling event only if its incoming integer version is strictly newer than the saved version. '
+    }
+    case 'DUPLICATE_REQUEST': return {
+      file:'duplicate_request.py',
+      patch:'Replace the return expression with one Python membership test using request_id and seen, or a boolean literal. No statements.',
+      prompt:'Fix duplicate_request.py. Accept a request only on its first occurrence. seen is a list of previous request IDs. Match the entire ID case-sensitively. '
+    }
+    default: throw Error('Unknown exercise')
+  }
 }

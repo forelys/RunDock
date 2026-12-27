@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {createTools} from './tools.mjs'
 import {selectProvider} from './provider.mjs'
 
-export async function openSession(dir, request, trace, format) {
+export async function openSession(dir, request, trace, format, exercise) {
   const replay = format === 'replay'
   const config = selectProvider(replay && !process.env.RUNDOCK_PROVIDER
     ? {RUNDOCK_PROVIDER:'ollama'} : process.env)
@@ -30,7 +30,7 @@ export async function openSession(dir, request, trace, format) {
       'Solve the requested coding exercise using only the supplied tools. Use one tool at a time. No shell. /no_think'
   })
   await loader.reload()
-  const tools = replay ? [] : createTools(request, trace, format)
+  const tools = replay ? [] : createTools(request, trace, format, exercise)
   const {session} = await createAgentSession({
     cwd:dir,agentDir:dir,resourceLoader:loader,settingsManager,
     sessionManager:SessionManager.inMemory(dir),modelRuntime:runtime,model,thinkingLevel:'off',

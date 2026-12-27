@@ -1,0 +1,184 @@
+[
+  {
+    "exercise": "RESCHEDULE",
+    "provider": "bailian",
+    "model": "qwen3.8-flash",
+    "format": "structured",
+    "steps": [
+      {
+        "ms": 1826,
+        "name": "read_file",
+        "version": 0
+      },
+      {
+        "ms": 2707,
+        "name": "run_tests",
+        "version": 0,
+        "run": "run-1",
+        "state": "QUEUED",
+        "exitCode": null
+      },
+      {
+        "ms": 6244,
+        "name": "get_result",
+        "version": 0,
+        "run": "run-1",
+        "state": "FINISHED",
+        "exitCode": 0,
+        "passed": false
+      }
+    ],
+    "version": null,
+    "publicPass": null,
+    "verifiedRepair": false,
+    "stop": "error",
+    "error": "provider request failed",
+    "ms": 21389,
+    "calls": 3,
+    "tokens": {
+      "input": 2518,
+      "output": 96,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "total": 2614
+    },
+    "accepted": null,
+    "runs": null
+  },
+  {
+    "exercise": "DUPLICATE_REQUEST",
+    "provider": "bailian",
+    "model": "qwen3.8-flash",
+    "format": "structured",
+    "steps": [
+      {
+        "ms": 1497,
+        "name": "read_file",
+        "version": 0
+      },
+      {
+        "ms": 2724,
+        "name": "run_tests",
+        "version": 0,
+        "run": "run-1",
+        "state": "QUEUED",
+        "exitCode": null
+      },
+      {
+        "ms": 6757,
+        "name": "get_result",
+        "version": 0,
+        "run": "run-1",
+        "state": "FINISHED",
+        "exitCode": 0,
+        "passed": false
+      },
+      {
+        "ms": 7952,
+        "name": "apply_patch",
+        "version": 1,
+        "expression": "request_id not in seen"
+      },
+      {
+        "ms": 8899,
+        "name": "run_tests",
+        "version": 1,
+        "run": "run-2",
+        "state": "QUEUED",
+        "exitCode": null
+      },
+      {
+        "ms": 12855,
+        "name": "get_result",
+        "version": 1,
+        "run": "run-2",
+        "state": "FINISHED",
+        "exitCode": 0,
+        "passed": true
+      }
+    ],
+    "version": 1,
+    "publicPass": true,
+    "verifiedRepair": true,
+    "stop": "stop",
+    "ms": 13999,
+    "calls": 6,
+    "tokens": {
+      "input": 4735,
+      "output": 343,
+      "cacheRead": 4096,
+      "cacheWrite": 0,
+      "total": 9174
+    },
+    "accepted": true,
+    "runs": 2
+  },
+  {
+    "exercise": "RESCHEDULE",
+    "provider": "bailian",
+    "model": "qwen3.8-flash",
+    "format": "structured",
+    "steps": [
+      {
+        "ms": 1541,
+        "name": "read_file",
+        "version": 0
+      },
+      {
+        "ms": 3047,
+        "name": "run_tests",
+        "version": 0,
+        "run": "run-1",
+        "state": "QUEUED",
+        "exitCode": null
+      },
+      {
+        "ms": 7093,
+        "name": "get_result",
+        "version": 0,
+        "run": "run-1",
+        "state": "FINISHED",
+        "exitCode": 0,
+        "passed": false
+      },
+      {
+        "ms": 8101,
+        "name": "apply_patch",
+        "version": 1,
+        "expression": "incoming > saved"
+      },
+      {
+        "ms": 9574,
+        "name": "run_tests",
+        "version": 1,
+        "run": "run-2",
+        "state": "QUEUED",
+        "exitCode": null
+      },
+      {
+        "ms": 13113,
+        "name": "get_result",
+        "version": 1,
+        "run": "run-2",
+        "state": "FINISHED",
+        "exitCode": 0,
+        "passed": true
+      }
+    ],
+    "version": 1,
+    "publicPass": true,
+    "verifiedRepair": true,
+    "stop": "stop",
+    "ms": 14457,
+    "calls": 6,
+    "tokens": {
+      "input": 5436,
+      "output": 250,
+      "cacheRead": 3072,
+      "cacheWrite": 0,
+      "total": 8758
+    },
+    "accepted": true,
+    "runs": 2
+  }
+]

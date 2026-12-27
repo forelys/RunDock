@@ -2,6 +2,16 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createTools } from './tools.mjs'
 
+test('event tools describe only the bound exercise', () => {
+  for (const [task,field] of [['RESCHEDULE','incoming'],['DUPLICATE_REQUEST','seen']]) {
+    const tools = createTools(null, undefined, 'structured', task)
+    assert.equal(tools.length,4)
+    assert.match(tools[1].description,new RegExp(field))
+    assert.doesNotMatch(tools[1].description,/share/)
+  }
+  assert.throws(()=>createTools(null,undefined,'structured','UNKNOWN'))
+})
+
 test('tool set is closed and a retry keeps the run key', async () => {
   const calls = []
   const tools = createTools(async (path, body) => {
