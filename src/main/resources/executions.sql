@@ -47,3 +47,13 @@ CREATE TABLE IF NOT EXISTS rundock_project (
     PRIMARY KEY(workspace_id,revision),
     UNIQUE KEY project_once(workspace_id,request_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=ascii COLLATE=ascii_bin;
+
+CREATE TABLE IF NOT EXISTS rundock_warm (
+    resource_id CHAR(36) PRIMARY KEY,
+    attempt_id CHAR(36) NOT NULL UNIQUE,
+    container_id CHAR(64),
+    project BOOLEAN NOT NULL,
+    phase VARCHAR(16) NOT NULL,
+    expires_ms BIGINT NOT NULL,
+    INDEX warm_phase (phase,expires_ms)
+) ENGINE=InnoDB DEFAULT CHARSET=ascii COLLATE=ascii_bin;

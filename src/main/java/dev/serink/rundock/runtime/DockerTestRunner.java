@@ -31,22 +31,36 @@ public final class DockerTestRunner implements TestRunner {
         createOwned(id, UUID.randomUUID());
     }
 
+    private static final String PROJECT = "rundock-project:1";
+    private static final String PYTHON = "python:3.12-alpine";
+
+    public String createWarm(UUID resource, UUID attempt, boolean project) {
+        return createOwned(resource,attempt,project ? PROJECT : PYTHON,480);
+    }
+
+    public boolean matchesWarm(UUID resource, UUID attempt, String cid, boolean project) {
+        var result = ssh.run("docker ps -a --no-trunc --format '{{.ID}} {{.State}} {{.Image}}'"
+                + filters(resource,attempt), EMPTY);
+        if (result.code() != 0) throw new Unavailable("Cannot inspect warm container");
+        return result.stdout().equals(cid + " running " + (project ? PROJECT : PYTHON));
+    }
+
     public String createProject(UUID id, UUID attempt) {
-        return createOwned(id,attempt,"rundock-project:1");
+        return createOwned(id,attempt,PROJECT,300);
     }
 
     public String createOwned(UUID id, UUID attempt) {
-        return createOwned(id,attempt,"python:3.12-alpine");
+        return createOwned(id,attempt,PYTHON,300);
     }
 
-    private String createOwned(UUID id, UUID attempt, String image) {
+    private String createOwned(UUID id, UUID attempt, String image, int lifetime) {
         var result = ssh.run("docker run -d --rm --pull=never --network none --read-only "
                 + "--user 65534:65534 --cap-drop ALL --security-opt=no-new-privileges "
                 + "--cpus 0.5 --memory 128m --pids-limit 32 "
                 + "--tmpfs /work:rw,noexec,nosuid,nodev,size=4m,mode=1777 "
                 + "--label dev.serink.rundock.undefined.project=rundock --label dev.serink.rundock.undefined.attempt=" + attempt
                 + " --label " + LABEL + id + " --name rundock-" + id
-                + " --entrypoint /bin/sleep " + image + " 300", EMPTY);
+                + " --entrypoint /bin/sleep " + image + " " + lifetime, EMPTY);
         if (result.code() != 0 || !result.stdout().matches("[a-f0-9]{64}")) {
             throw new Unavailable("Docker creation failed");
         }
@@ -96,10 +110,13 @@ public final class DockerTestRunner implements TestRunner {
         return locate(id, null);
     }
 
+    private String filters(UUID id, UUID attempt) {
+        return " --filter label=dev.serink.rundock.undefined.project=rundock --filter label=" + LABEL + id
+                + (attempt == null ? "" : " --filter label=dev.serink.rundock.undefined.attempt=" + attempt);
+    }
+
     public String locate(UUID id, UUID attempt) {
-        String filter = attempt == null ? "" : " --filter label=dev.serink.rundock.undefined.attempt=" + attempt;
-        var result = ssh.run("docker ps -aq --no-trunc --filter label=dev.serink.rundock.undefined.project=rundock"
-                + " --filter label=" + LABEL + id + filter, EMPTY);
+        var result = ssh.run("docker ps -aq --no-trunc" + filters(id,attempt), EMPTY);
         if (result.code() != 0 || !result.stdout().matches("(?:[a-f0-9]{64})?")) {
             throw new Unavailable("Cannot identify workspace container");
         }
