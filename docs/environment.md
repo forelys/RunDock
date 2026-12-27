@@ -1,5 +1,11 @@
 # 开发环境验证
 
+## 联合模式的部署边界
+
+Pi 与 Spring Boot 在 Windows 宿主机上通过回环 HTTP 通信。Java 通过 SSH 管理 Ubuntu 虚拟机上的 Docker，测试使用 Windows 上的临时 MySQL 实例。远程执行指控制器跨网络调用虚拟机里的运行时，未验证跨公网部署。联合联调证据见 [007 故障恢复](specs/007-reconcile.md) 和 [016 真实配对](specs/016-pairs.md)。
+
+## 初期分项验证记录
+
 2026-12-22 在 Windows 主机与一台 Ubuntu 虚拟机上分别验证。主机运行 Java 服务，虚拟机通过 SSH 执行固定的 Docker 测试。尚未把 Java 的 TestRunner 接到容器，也没有给 Docker 守护进程新增网络监听。
 
 ## Windows 上验证工程
