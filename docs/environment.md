@@ -20,7 +20,7 @@ Pi 与 Spring Boot 在 Windows 宿主机上通过回环 HTTP 通信。Java 通�
 
 ## Windows 上验证工程
 
-使用 JDK 21.0.4、Maven 3.9.6。在仓库根目录执行 `mvn.cmd -B -ntp package`，依赖已缓存时可以加 `-o`。本次离线构建成功，3 个接口测试和 2 个工作区测试通过。按[第一课](../README.md)运行 JAR 和 demo.ps1，确认同一请求重试复用 runId，换参数复用原标识返回 409，新请求复测后历史共两条。
+使用 JDK 21.0.4、Maven 3.9.6。在仓库根目录执行 `mvn.cmd -B -ntp package`，依赖已缓存时可以加 `-o`。本次离线构建成功，3 个接口测试和 2 个工作区测试通过。按[运行与调试](getting-started.md)运行 JAR 和 demo.ps1，确认同一请求重试复用 runId，换参数复用原标识返回 409，新请求复测后历史共两条。
 
 ## Linux 上验证容器
 
