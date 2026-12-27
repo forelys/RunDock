@@ -10,15 +10,15 @@ RunDock 是一个**面向远程代码修复与自动化评测的云沙箱服务�
 
 ```text
 Windows 宿主机
-  评测程序 ── 申请工作区、启动 Pi、冻结版本、释放工作区
-  Pi 会话 ── 受限工具 ── HTTP 回环 ── Spring Boot 控制服务 ── MySQL
-                                           │ SSH
-Ubuntu 虚拟机                               ▼
-  Docker 执行节点 ── 每个工作区一个容器 ── 运行 Python 公开测试
-  独立验收容器 ── 原环境释放后，由评测程序重建并运行隐藏用例
+  独立 Node.js 客户端 ── Pi 会话、受限工具、工作区生命周期
+          │ HTTP + Bearer，经 SSH 本地端口转发
+Ubuntu 虚拟机
+  Spring Boot 控制服务 ── MySQL 保存归属、版本、执行记录和资源状态
+          ├─ 本机 Docker ── 工作区容器，运行 Python 公开测试
+          └─ 独立验收容器 ── 原环境释放后重建冻结版本，运行隐藏用例
 ```
 
-**部署边界**　当前在一台物理机上，用 Ubuntu 虚拟机模拟远程 Linux 节点。Pi 与 Java 控制服务同机，候选代码在虚拟机的容器内执行。尚未部署到公有云，未实现多租户鉴权、多节点调度或控制器高可用。仅用于个人受控环境，请勿将管理接口暴露到公网。
+**部署边界**　[022 单节点部署和客户端](docs/specs/022-linux-client.md)已在同一台物理机的 Windows 与 Ubuntu 虚拟机之间验证。node 模式按调用方令牌校验工作区归属，服务与数据库只监听节点回环地址。旧的本地演示和联合测试入口仍保留，未启用调用方鉴权。仅用于受控环境，未验证公网部署、多租户强隔离、多节点调度或高可用。
 
 ## 一次修复如何完成
 
@@ -38,6 +38,7 @@ Ubuntu 虚拟机                               ▼
 
 | Spring 配置 | 可复现的场景 | 入口 |
 | --- | --- | --- |
+| node | Linux 同机控制和执行、远程 Pi、工作区归属与独立验收 | [部署与验证](docs/specs/022-linux-client.md) |
 | 默认 | Java 同步执行、重试、历史查询、一次性与多轮工作区 | 下方快速上手、[生命周期](docs/specs/004-workspace-lifetime.md) |
 | docker | 真实容器、跨轮文件、异常退出与释放 | [连接与资源限制](docs/specs/003-container-runner.md) |
 | mysql | 异步领取、运行中重试、取消与超时竞争 | [隔离测试库](docs/specs/005-execution-claim.md)、[停止竞争](docs/specs/006-stop-race.md) |

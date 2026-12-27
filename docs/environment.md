@@ -1,6 +1,10 @@
 # 开发环境验证
 
-## 联合模式的部署边界
+## Linux 单节点
+
+022 实测 Windows 运行 Node.js 与 Pi，SSH 隧道连到 Ubuntu 24.04.3 LTS 虚拟机。普通用户在独立目录使用 OpenJDK 21.0.13.1 运行控制服务，同机 Docker 运行 MySQL 8.0.41、订单工作区及独立验收容器。服务端口 18080，专用 MySQL 映射端口 13322，均只绑定节点回环地址。数据库由单独数据卷保存。见[部署步骤与复测结果](specs/022-linux-client.md)。
+
+## 旧联合模式的部署边界
 
 Pi 与 Spring Boot 在 Windows 宿主机上通过回环 HTTP 通信。Java 通过 SSH 管理 Ubuntu 虚拟机上的 Docker，测试使用 Windows 上的临时 MySQL 实例。远程执行指控制器跨网络调用虚拟机里的运行时，未验证跨公网部署。联合联调证据见 [007 故障恢复](specs/007-reconcile.md) 和 [016 真实配对](specs/016-pairs.md)。
 
