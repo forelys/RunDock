@@ -4,6 +4,8 @@
 
 022 实测 Windows 运行 Node.js 与 Pi，SSH 隧道连到 Ubuntu 24.04.3 LTS 虚拟机。普通用户在独立目录使用 OpenJDK 21.0.13.1 运行控制服务，同机 Docker 运行 MySQL 8.0.41、订单工作区及独立验收容器。服务端口 18080，专用 MySQL 映射端口 13322，均只绑定节点回环地址。数据库由单独数据卷保存。见[部署步骤与复测结果](specs/022-linux-client.md)。
 
+[023 服务端性能对照](specs/023-service-benchmark.md)沿用 022 节点与隧道，Windows 使用 Node.js 22.23.2，不调用模型。虚拟机 2 vCPU、3868 MiB 可见内存，Linux 6.8.0-90-generic，Docker 28.5.1，amd64。订单镜像已缓存，镜像 ID 为 `sha256:6600c78f298476a7e112e7f9e355046adaa04d1190df2c95c5b2509f7bd30cfc`。每容器 0.5 CPU、128 MiB、32 个进程上限，工作目录为 4 MiB tmpfs。两档库存使用同一个计时版 JAR，SHA-256 为 `d73f2109c0b06f1c3ff0e037efa1a69ee318ed6c82204439422788d354804fc8`。
+
 ## 旧联合模式的部署边界
 
 Pi 与 Spring Boot 在 Windows 宿主机上通过回环 HTTP 通信。Java 通过 SSH 管理 Ubuntu 虚拟机上的 Docker，测试使用 Windows 上的临时 MySQL 实例。远程执行指控制器跨网络调用虚拟机里的运行时，未验证跨公网部署。联合联调证据见 [007 故障恢复](specs/007-reconcile.md) 和 [016 真实配对](specs/016-pairs.md)。

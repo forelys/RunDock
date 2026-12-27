@@ -4,7 +4,9 @@
 
 ## 当前进度
 
-**[022 Linux 单节点与远程 Pi](specs/022-linux-client.md) 已打通。** 两个调用方验证了工作区归属与服务重启，预热和按需两条脚本路径均通过。[真实 Pi](experiments/022-remote-pi.json) 调用 10 次工具，版本 1 公开测试 2/2、独立验收 5/5。联调结束时已关闭预热。
+**[023 服务端性能对照](specs/023-service-benchmark.md) 已完成。** [九组数据](experiments/023-summary.md)共 36 项任务，9 次独立抽验通过。三档负载下按需复用均缩短两轮耗时，预热未稳定缩短首轮等待。已关闭库存并确认零残留。
+
+- [022 Linux 单节点与远程 Pi](specs/022-linux-client.md) 已打通。两个调用方验证了工作区归属与服务重启，预热和按需两条脚本路径均通过。[真实 Pi](experiments/022-remote-pi.json) 调用 10 次工具，版本 1 公开测试 2/2、独立验收 5/5。
 
 - [020～021 一次性预热与回收](specs/020-021-warm-pool.md) 已完成。真实 HTTP 验证订单镜像领取、执行、补充和关池清理。子 JVM 在领取事务提交后退出，重启核对两次后占用为零。
 
@@ -19,9 +21,9 @@
 
 - [014 事件题](specs/014-event-tasks.md) 两题均完成真实修改、公开复测及全新容器验收。[三次百炼会话](experiments/014-event-trials.json) 含一次改期题请求失败。复用旧库前核对 exercise 列。
 
-## 下一步 · 023 服务端对照
+## 下一步 · 集中复盘
 
-先按[路线](roadmap.md)和 [008 脚本对照](specs/008-reuse-benchmark.md)写 023 规格，区分首轮等待、后续复测与验收耗时。复用 pi/client.mjs 发起同负载的按需与预热实验。先写统计口径和失败样本测试，再跑 `npm.cmd --prefix pi test`。当前只有服务端正确性证据，尚未测量延迟收益。
+先运行 `node.exe pi/bench-report.mjs docs/experiments/023-baseline.jsonl docs/experiments/023-warm.jsonl`。从低负载三次命中却没缩短首轮等待切入，再对照[预跑 409](experiments/023-preflight.jsonl)追到 Workspace.runClaimed 和 WorkspaceService.freeze，区分执行终态与工作区就绪。实验 C 到此收尾，后续复盘回到 [A 停止竞争](specs/006-stop-race.md)和 [B 重启核对](specs/007-reconcile.md)。
 
 ## 按问题查找
 
