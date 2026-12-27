@@ -1,5 +1,6 @@
 package dev.serink.rundock.workspace;
 
+import dev.serink.rundock.revision.Exercise;
 import dev.serink.rundock.execution.ExecutionDispatcher;
 import dev.serink.rundock.execution.ExecutionStore;
 import dev.serink.rundock.revision.RevisionStore;
@@ -46,9 +47,12 @@ class WorkspaceService {
     }
 
 
-    Created create(Workspace.Mode mode) {
+    Created create(Workspace.Mode mode) { return create(mode, Exercise.ALLOCATION); }
+
+    Created create(Workspace.Mode mode, Exercise exercise) {
+        if (exercise != Exercise.ALLOCATION && journal.isEmpty()) throw new Unsupported();
         UUID id = UUID.randomUUID();
-        if (journal.isPresent()) journal.get().create(workspaces, id, mode);
+        if (journal.isPresent()) journal.get().create(workspaces, id, mode, exercise);
         else workspaces.put(id, new Workspace(id, runner, mode, clock));
         return new Created(id);
     }

@@ -1,5 +1,6 @@
 package dev.serink.rundock.workspace;
 
+import dev.serink.rundock.revision.Exercise;
 import dev.serink.rundock.revision.RevisionStore;
 
 import java.util.List;
@@ -20,8 +21,9 @@ class WorkspaceController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    WorkspaceService.Created create(@RequestParam(defaultValue = "MULTI") Workspace.Mode mode) {
-        return service.create(mode);
+    WorkspaceService.Created create(@RequestParam(defaultValue = "MULTI") Workspace.Mode mode,
+                                    @RequestParam(defaultValue = "ALLOCATION") Exercise exercise) {
+        return service.create(mode, exercise);
     }
 
     @GetMapping("/{id}")
@@ -68,7 +70,7 @@ class WorkspaceController {
         try {
             return service.patch(id, body);
         } catch (IllegalArgumentException invalid) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid arithmetic expression");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid exercise expression");
         }
     }
 

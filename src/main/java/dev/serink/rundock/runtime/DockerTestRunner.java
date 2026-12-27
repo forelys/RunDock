@@ -56,16 +56,8 @@ public final class DockerTestRunner implements TestRunner {
     }
 
     public Report publicTest(String cid, String code) {
-        String check = """
-
-                import json
-                total = Decimal("0.10")
-                amounts = allocate(total)
-                print(json.dumps(dict(amounts=amounts, expected=total, actual=sum(amounts),
-                                      previousActual=None), default=str))
-                """;
         return runPython(cid, Scenario.PUBLIC_V1,
-                (code + check).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                code.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     private Report runPython(String target, Scenario scenario, byte[] program) {
@@ -75,7 +67,9 @@ public final class DockerTestRunner implements TestRunner {
         if (result.code() != 0 || scenario == Scenario.EXIT_7) throw new Unavailable("Docker execution failed");
         try {
             Report report = reader.readValue(result.stdout());
-            if (report != null && report.expected() != null && report.actual() != null
+            if (scenario == Scenario.PUBLIC_V1 && report != null && report.event() != null
+                    && report.amounts().isEmpty()) return report;
+            if (report != null && report.event() == null && report.expected() != null && report.actual() != null
                     && report.amounts().size() == 3) return report;
         } catch (JsonProcessingException invalid) {
             throw new Unavailable("Invalid sample JSON");

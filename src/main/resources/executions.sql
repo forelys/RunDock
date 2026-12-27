@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS rundock_workspace (
     workspace_id CHAR(36) PRIMARY KEY,
     attempt_id CHAR(36) NOT NULL UNIQUE,
     container_id CHAR(64),
+    exercise VARCHAR(32) NOT NULL DEFAULT 'ALLOCATION',
     mode_name VARCHAR(16) NOT NULL,
     phase VARCHAR(16) NOT NULL,
     expires_ms BIGINT,

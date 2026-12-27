@@ -213,7 +213,7 @@ final class Workspace implements ExecutionTarget {
             Run run;
             try {
                 if (entry.scenario() == Scenario.PUBLIC_V1) {
-                    var code = new RevisionStore(store.database()).requireCurrent(id, entry.sourceVersion()).code();
+                    var code = new RevisionStore(store.database()).requireCurrent(id, entry.sourceVersion()).publicProgram();
                     run = new Run(entry.runId(), entry.requestId(), entry.scenario(), 0, runner.testSource(code));
                 } else run = invoke(entry.runId(), entry.requestId(), entry.scenario());
             } catch (RuntimeException failure) {

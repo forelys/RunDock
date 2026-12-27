@@ -1,5 +1,6 @@
 package dev.serink.rundock.workspace;
 
+import dev.serink.rundock.revision.Exercise;
 import dev.serink.rundock.execution.ExecutionStore;
 import dev.serink.rundock.revision.RevisionStore;
 import dev.serink.rundock.runtime.DockerTestRunner;
@@ -52,21 +53,27 @@ final class ResourceJournal {
     private record Resource(UUID id, UUID attempt, String cid, Mode mode,
                             String phase, Instant expires, Instant maximum) {}
 
-    synchronized UUID intent(UUID id, Mode mode) {
+    synchronized UUID intent(UUID id, Mode mode) { return intent(id, mode, Exercise.ALLOCATION); }
+
+    private synchronized UUID intent(UUID id, Mode mode, Exercise exercise) {
         // 未确认删除的行始终占位，不依赖易漂移的内存加减计数。
         if (inventory().occupied() >= MAX_ENVIRONMENTS) throw new Full();
         UUID attempt = UUID.randomUUID();
         Instant start = clock.instant();
         db.update("""
-                INSERT INTO rundock_workspace(workspace_id,attempt_id,mode_name,phase,expires_ms,maximum_ms)
-                VALUES(?,?,?,'CREATING',?,?)
-                """, id.toString(), attempt.toString(), mode.name(), start.plusSeconds(60).toEpochMilli(),
+                INSERT INTO rundock_workspace(workspace_id,attempt_id,mode_name,exercise,phase,expires_ms,maximum_ms)
+                VALUES(?,?,?,?,'CREATING',?,?)
+                """, id.toString(), attempt.toString(), mode.name(), exercise.name(), start.plusSeconds(60).toEpochMilli(),
                 start.plusSeconds(240).toEpochMilli());
         return attempt;
     }
 
     synchronized void create(Map<UUID, Workspace> active, UUID id, Mode mode) {
-        UUID attempt = intent(id, mode);
+        create(active, id, mode, Exercise.ALLOCATION);
+    }
+
+    synchronized void create(Map<UUID, Workspace> active, UUID id, Mode mode, Exercise exercise) {
+        UUID attempt = intent(id, mode, exercise);
         String cid = docker.createOwned(id, attempt);
         var row = outstanding().stream().filter(r -> r.id.equals(id)).findFirst().orElseThrow();
         Instant idle = clock.instant().plusSeconds(60);

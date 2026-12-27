@@ -20,14 +20,21 @@ public interface TestRunner {
     default void open(UUID workspaceId) {}
     default void release(UUID workspaceId) {}
 
+    record EventResult(boolean expected, boolean actual) {}
+
     record Report(List<BigDecimal> amounts, BigDecimal expected, BigDecimal actual,
-                  BigDecimal previousActual) {
+                  BigDecimal previousActual, EventResult event) {
+        public Report(List<BigDecimal> amounts, BigDecimal expected, BigDecimal actual, BigDecimal previousActual) {
+            this(amounts, expected, actual, previousActual, null);
+        }
+
         public Report {
             amounts = List.copyOf(amounts);
         }
 
         @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
         public boolean isPassed() {
+            if (event != null) return event.expected() == event.actual();
             return expected.compareTo(actual) == 0;
         }
     }
