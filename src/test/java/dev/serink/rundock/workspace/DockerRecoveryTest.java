@@ -1,6 +1,7 @@
 package dev.serink.rundock.workspace;
 
 import dev.serink.rundock.execution.ExecutionDispatcher;
+import dev.serink.rundock.revision.Exercise;
 import dev.serink.rundock.execution.ExecutionStore;
 import dev.serink.rundock.runtime.DockerTestRunner;
 import dev.serink.rundock.runtime.SshCommand;
@@ -10,6 +11,7 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -34,16 +36,55 @@ class DockerRecoveryTest {
     // 只在独立子 JVM 中执行，进程退出后父进程只能依赖 MySQL 和 Docker。
     public static void main(String[] args) throws Exception {
         var env = new org.springframework.core.env.StandardEnvironment();
-        if (!"true".equals(env.getProperty("RUNDOCK_MYSQL_TEST")) || args.length != 1)
+        if (!"true".equals(env.getProperty("RUNDOCK_MYSQL_TEST")) || (args.length != 1 && args.length != 2))
             throw new IllegalStateException("Isolated test only");
         var mapper = new ObjectMapper();
         var db = new ExecutionStore(env, mapper);
         var docker = new DockerTestRunner(new SshCommand(env), mapper);
         var journal = new ResourceJournal(db, docker, InstantSource.system());
         var id = UUID.fromString(args[0]);
+        if (args.length == 2) {
+            var pool = new WarmPool(db.database(),docker,InstantSource.system(),1,0);
+            if (pool.claim(id,Workspace.Mode.MULTI,Exercise.ALLOCATION) == null)
+                throw new AssertionError("No stock for crash test");
+            Runtime.getRuntime().halt(74);
+        }
         var attempt = journal.intent(id, Workspace.Mode.MULTI);
         docker.createOwned(id, attempt);
         Runtime.getRuntime().halt(73);
+    }
+
+    @Test
+    void deathDuringTransferNeverRestoresOrReissuesClaim() throws Exception {
+        var docker = new DockerTestRunner(new SshCommand(env),json);
+        var clock = InstantSource.system();
+        var original = new ResourceJournal(store,docker,clock,1,0);
+        original.refill();
+        var slot = new WarmPool(store.database(),docker,clock,1,0).outstanding().getFirst();
+        UUID id = UUID.randomUUID();
+        var restarted = new ResourceJournal(store,docker,clock,1,0);
+        var active = new java.util.concurrent.ConcurrentHashMap<UUID,Workspace>();
+        var child = new ProcessBuilder(System.getProperty("java.home")+"/bin/java","-cp",
+                System.getProperty("surefire.test.class.path"),DockerRecoveryTest.class.getName(),
+                id.toString(),"claim").inheritIO().start();
+        try {
+            assertThat(child.waitFor(50,TimeUnit.SECONDS)).isTrue();
+            assertThat(child.exitValue()).isEqualTo(74);
+            assertThat(restarted.inventory().occupied()).isOne();
+            assertThat(restarted.inventory().claiming()).isOne();
+            assertThat(restarted.inventory().stock()).isZero();
+            assertThat(docker.locate(slot.resource(),slot.attempt())).isEqualTo(slot.cid());
+            restarted.reconcile(active);
+            restarted.reconcile(active);
+            assertThat(active).isEmpty();
+            assertThat(docker.exists(slot.resource())).isFalse();
+            assertThat(restarted.inventory().occupied()).isZero();
+            assertThat(store.history(id)).isEmpty();
+        } finally {
+            if (child.isAlive()) child.destroyForcibly().waitFor();
+            docker.removeOwned(slot.resource(),slot.attempt(),slot.cid());
+            new ResourceJournal(store,docker,clock).reconcile(active);
+        }
     }
 
     @Test

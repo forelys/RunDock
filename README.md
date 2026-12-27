@@ -32,6 +32,8 @@ Ubuntu 虚拟机                               ▼
 | 容器创建成功后，控制器没来得及写回 ID 就退出 | 根据创建意图和标签核对归属，接回仍有效的原实例，无法确认归属时暂缓处理 | [子 JVM 中断与对照容器](docs/specs/007-reconcile.md) |
 | 模型只改到能通过公开样例 | 由评测程序在全新容器里独立验收 | [常量补丁反例](docs/specs/014-event-tasks.md) |
 
+预热容器在工作区申请前创建，按物理资源 ID 和创建批次核对。领取事务提交后，工作区接管同一份配额。未完成交付就中断的容器在重启时清理，交付过的容器只供该工作区使用。见[服务端预热与重启核对](docs/specs/020-021-warm-pool.md)。
+
 ## 运行模式
 
 | Spring 配置 | 可复现的场景 | 入口 |
@@ -42,6 +44,8 @@ Ubuntu 虚拟机                               ▼
 | mysql,docker | 按归属重启核对、限额、按版本修复与验收 | [故障实验](docs/specs/007-reconcile.md)、[修改契约](docs/specs/009-versioned-edit.md)、[容量](docs/specs/012-capacity.md) |
 
 联合模式需独占数据库且连接同一 Docker 守护进程。对于确认归属的过期或未决环境，启动时可能执行清理。旧数据库先核对 [009](docs/specs/009-versioned-edit.md) 和 [014](docs/specs/014-event-tasks.md) 的迁移说明。多轮工作区默认空闲 60 秒，最长 240 秒。运行中取消会销毁整个工作区，丢弃临时文件。
+
+预热默认关闭。联合模式可设置 `RUNDOCK_WARM_PYTHON` 和 `RUNDOCK_WARM_PROJECT`，目标合计最多 3。创建响应中的 `warmHit` 表示本次是否领取库存。`GET /workspaces/capacity` 可查预热、领取和回收状态。
 
 **实验记录**　[三题真实反馈对照](docs/specs/016-pairs.md) · [事件题修复与独立验收](docs/specs/014-event-tasks.md) · [百炼接入与模块说明](docs/specs/015-bailian-modules.md) · [60 项复用与预热实验](docs/specs/008-reuse-benchmark.md) · [Pi 真实修复轨迹](docs/specs/010-pi.md) · [旧报告误判与追加核验](docs/specs/011-feedback.md)
 

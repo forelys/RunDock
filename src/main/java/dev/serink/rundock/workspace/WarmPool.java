@@ -126,6 +126,12 @@ final class WarmPool {
         String cid = docker.locate(slot.resource,slot.attempt);
         if (!cid.isEmpty()) {
             if (slot.cid != null && !cid.equals(slot.cid)) throw new TestRunner.Unavailable("Warm identity mismatch");
+            // 创建回包丢失时，首次找回的完整 ID 也必须跨删除失败持久化。
+            if (slot.cid == null && db.update("""
+                    UPDATE rundock_warm SET container_id=?
+                    WHERE resource_id=? AND attempt_id=? AND phase='DRAINING' AND container_id IS NULL
+                    """,cid,slot.resource.toString(),slot.attempt.toString()) != 1)
+                throw new TestRunner.Unavailable("Warm resource ownership changed");
             docker.removeOwned(slot.resource,slot.attempt,cid);
         }
         db.update("UPDATE rundock_warm SET phase='RELEASED' WHERE resource_id=? AND phase='DRAINING'",

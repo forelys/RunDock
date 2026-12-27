@@ -4,7 +4,9 @@
 
 ## 当前进度
 
-**[017 至 019 订单项目](specs/017-019-project.md) 已打通。** Pi 读取四个文件，一次修改两个业务模块，公开复测 2/2、新容器独立验收 5/5。[两次真实会话](experiments/019-order-project.json) 含首次模型请求中断。复现前在执行节点构建 rundock-project:1。
+**[020～021 一次性预热与回收](specs/020-021-warm-pool.md) 已打通。** 默认目标为零。真实 HTTP 验证订单镜像领取、执行、补充和关池清理。子 JVM 在领取事务提交后退出，重启核对两次后占用为零。服务端延迟收益待 023 测量。
+
+- **[017 至 019 订单项目](specs/017-019-project.md) 已打通。** Pi 读取四个文件，一次修改两个业务模块，公开复测 2/2、新容器独立验收 5/5。[两次真实会话](experiments/019-order-project.json) 含首次模型请求中断。复现前在执行节点构建 rundock-project:1。
 
 - [016 三题配对](specs/016-pairs.md) 已完成。11 次启动，5 次模型请求中断，6 次独立通过。[配对汇总](experiments/016-coverage.json) 保留全部尝试与首次可判分两种口径。
 
@@ -15,9 +17,9 @@
 
 - [014 事件题](specs/014-event-tasks.md) 两题均完成真实修改、公开复测及全新容器验收。[三次百炼会话](experiments/014-event-trials.json) 含一次改期题请求失败。复用旧库前核对 exercise 列。
 
-## 下一步 · 020 服务端预热
+## 下一步 · 022 远程客户端
 
-先读[路线](roadmap.md)与 [008 脚本对照](specs/008-reuse-benchmark.md)，再看 ResourceJournal.create、DockerTestRunner.createProject。先写规格和并发领取反例，确保同一预热容器只能交付一次，镜像匹配，交付后不回池。用例尚未编写，先写再跑 `mvn.cmd "-Dtest=WarmPoolTest" test`。后续由 021 覆盖重启清理。
+按[路线](roadmap.md)先写 022 规格，读 pi/run.mjs、pi/tools.mjs 和 WorkspaceController。先验证独立客户端可以配置服务地址，再覆盖无凭据与跨工作区访问拒绝。用例尚未编写，先写再跑 `npm.cmd --prefix pi test`。当前 Pi 仍使用回环接口，管理服务仅供受控环境使用。
 
 ## 按问题查找
 
