@@ -2,6 +2,10 @@ package dev.serink.rundock.runtime;
 
 import dev.serink.rundock.execution.ExecutionStore;
 import dev.serink.rundock.revision.Exercise;
+import dev.serink.rundock.revision.OrderProject;
+import dev.serink.rundock.revision.ProjectProgram;
+import dev.serink.rundock.revision.OrderProject.Edit;
+import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -40,11 +44,17 @@ class MysqlDockerTest {
         runPi(Exercise.ALLOCATION);
     }
 
+    @Test
+    @EnabledIfEnvironmentVariable(named = "RUNDOCK_PROJECT_PI", matches = "true")
+    void projectPi() throws Exception {
+        runPi(Exercise.ORDER_PROJECT);
+    }
+
     static java.util.stream.Stream<Exercise> eventTasks() {
         String selection = System.getenv("RUNDOCK_EVENT_PI");
         if ("true".equals(selection)) return java.util.stream.Stream.of(Exercise.RESCHEDULE, Exercise.DUPLICATE_REQUEST);
         var task = Exercise.valueOf(selection);
-        if (task == Exercise.ALLOCATION) throw new IllegalArgumentException("Use piSession for allocation");
+        if (task != Exercise.RESCHEDULE && task != Exercise.DUPLICATE_REQUEST) throw new IllegalArgumentException("Expected event task");
         return java.util.stream.Stream.of(task);
     }
 
@@ -99,7 +109,7 @@ class MysqlDockerTest {
         assertThat(created.getStatusCode().value()).isEqualTo(201);
         var id = UUID.fromString(created.getBody().path("workspaceId").asText());
         var root = "/workspaces/" + id;
-        String expression;
+        JsonNode frozen;
         var builder = new ProcessBuilder("node.exe", java.nio.file.Path.of("pi/run.mjs").toAbsolutePath().toString(),
                 dir.toString(), String.valueOf(java.net.URI.create(http.getRootUri()).getPort()), id.toString(), format, exercise.name());
         builder.directory(dir.toFile());
@@ -127,22 +137,102 @@ class MysqlDockerTest {
             waitReady(root);
             var source = http.getForObject(root + "/source", JsonNode.class);
             var version = source.path("version").asInt(-1);
-            var frozen = http.postForObject(root + "/freeze?version=" + version,null,JsonNode.class);
+            frozen = http.postForObject(root + "/freeze?version=" + version,null,JsonNode.class);
             assertThat(frozen.path("exercise").asText()).isEqualTo(exercise.name());
-            expression = frozen.get("expression").asText();
             java.nio.file.Files.writeString(dir.resolve("frozen.json"), frozen.toString());
+            if (exercise == Exercise.ORDER_PROJECT) exportPatch(dir,frozen);
         } finally {
             if (child != null && child.isAlive()) child.destroyForcibly().waitFor();
             http.delete(root);
+            assertThat(docker.exists(id)).isFalse();
         }
-        assertThat(docker.exists(id)).isFalse();
-        boolean accepted = independentCheck(exercise, expression);
+        if (exercise == Exercise.ORDER_PROJECT) {
+            var report = projectCheck(dir);
+            var judge = Map.of("accepted",report.isPassed(),"runs",store.history(id).size(),
+                    "hiddenTests",report.project().tests(),"hiddenFailed",report.project().failed());
+            new com.fasterxml.jackson.databind.ObjectMapper().writeValue(dir.resolve("judge.json").toFile(),judge);
+            assertThat(report.project().tests()).isEqualTo(5);
+            assertThat(report.isPassed()).isTrue();
+            var check = new ProcessBuilder("node.exe","pi/check-project.mjs",dir.toString()).inheritIO().start();
+            assertThat(check.waitFor(15, TimeUnit.SECONDS)).isTrue();
+            assertThat(check.exitValue()).as("Pi must observe failure and verify its own patch").isZero();
+            return;
+        }
+        boolean accepted = independentCheck(exercise, frozen.required("expression").asText());
         java.nio.file.Files.writeString(dir.resolve("judge.json"), mapperResult(accepted, store.history(id).size()));
         assertThat(java.nio.file.Files.exists(dir.resolve("trace.jsonl"))).isTrue();
     }
 
+    private void exportPatch(Path dir, JsonNode frozen) throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var type = new com.fasterxml.jackson.core.type.TypeReference<Map<String,String>>() {};
+        var patch = dir.resolve("patch.json").toFile();
+        var changes = OrderProject.changes(mapper.convertValue(frozen.required("files"),type));
+        mapper.writeValue(patch,changes);
+    }
+
+    private TestRunner.Report projectCheck(Path dir) throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var type = new com.fasterxml.jackson.core.type.TypeReference<Map<String,String>>() {};
+        var patch = dir.resolve("patch.json").toFile();
+
+        var files = new java.util.TreeMap<>(OrderProject.rebuild(mapper.readValue(patch,type)));
+        var hidden = new org.springframework.core.io.ClassPathResource("order_hidden.py");
+        files.put("test_public.py",hidden.getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+        UUID id = UUID.randomUUID(), attempt = UUID.randomUUID();
+        String cid = docker.createProject(id,attempt);
+        try {
+            return docker.publicTest(cid,ProjectProgram.render(files));
+        } finally {
+            docker.removeOwned(id,attempt,cid);
+            assertThat(docker.exists(id)).isFalse();
+        }
+    }
+
     private String mapperResult(boolean accepted, int attempts) {
         return "{\"accepted\":" + accepted + ",\"runs\":" + attempts + "}";
+    }
+
+    @Test
+    void projectWorkflow(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        var created = http.postForObject("/workspaces?exercise=ORDER_PROJECT", null, JsonNode.class);
+        var id = UUID.fromString(created.required("workspaceId").asText());
+        var root = "/workspaces/" + id;
+        var files = root + "/files";
+        JsonNode frozen;
+        try {
+            var listing = http.getForObject(files, JsonNode.class);
+            assertThat(listing.required("paths").size()).isEqualTo(4);
+            assertThat(http.getForObject(files + "?path=pricing.py", JsonNode.class).required("content").asText())
+                    .contains("return subtotal - coupon");
+            assertThat(http.getForEntity(files + "?path=../pricing.py",JsonNode.class).getStatusCode().value()).isEqualTo(400);
+            assertThat(runPublic(root,id,0).report().project().failed()).isEqualTo(2);
+            var price = new Edit("pricing.py","subtotal - coupon","max(0, subtotal - coupon)");
+            var wrong = new Edit("refund.py","paid // quantity * returned","667 * returned // 2");
+            var invalid = Map.of("baseVersion",0,"requestId","both","edits",List.of(price,
+                    new Edit("test_public.py","assert","pass")));
+            assertThat(http.postForEntity(files,invalid,JsonNode.class).getStatusCode().value()).isEqualTo(400);
+            assertThat(http.getForObject(files,JsonNode.class)).isEqualTo(listing);
+            var patch = Map.of("baseVersion",0,"requestId","both","edits",List.of(price,wrong));
+            var receipt = http.postForObject(files,patch,JsonNode.class);
+            assertThat(receipt.required("version").intValue()).isEqualTo(1);
+            assertThat(http.postForObject(files,patch,JsonNode.class)).isEqualTo(receipt);
+            for (String key : List.of("both","stale"))
+                assertThat(http.postForEntity(files,Map.of("baseVersion",0,"requestId",key,"edits",List.of(price)),
+                        JsonNode.class).getStatusCode().value()).isEqualTo(409);
+            assertThat(runPublic(root,id,1).report().isPassed()).isTrue();
+            frozen = http.postForObject(root + "/freeze?version=1", null, JsonNode.class);
+            exportPatch(dir,frozen);
+            assertThat(http.postForEntity(files,Map.of("baseVersion",1,"requestId","late","edits",List.of(
+                    new Edit("refund.py","667","666"))),JsonNode.class).getStatusCode().value()).isEqualTo(409);
+        } finally {
+            http.delete(root);
+        }
+        assertThat(docker.exists(id)).isFalse();
+        var result = projectCheck(dir);
+        assertThat(result.isPassed()).isFalse();
+        assertThat(result.project().tests()).isEqualTo(5);
+        assertThat(result.project().failed()).isEqualTo(5);
     }
 
     @Test

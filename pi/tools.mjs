@@ -23,7 +23,7 @@ export function createTools(request, trace = () => {}, format = 'structured', ex
       }
     }
   })
-  return [
+  const tools = [
     tool('read_file','Read '+task.file+' and its current version.',{},
       () => request('/source')),
     tool('apply_patch',task.patch,
@@ -47,6 +47,19 @@ export function createTools(request, trace = () => {}, format = 'structured', ex
         throw Error('Wait expired. Query the same runId again.')
       })
   ]
+  if (exercise !== 'ORDER_PROJECT') return tools
+  const path = Type.String({minLength:1,maxLength:64})
+  const edit = Type.Object({path,before:Type.String({minLength:1,maxLength:1024}),
+    after:Type.String({maxLength:1024})},{additionalProperties:false})
+  return [
+    tool('list_files','List the project files, writable paths and version.',{},()=>request('/files')),
+    tool('read_file','Read one listed file at the current version.',{path},
+      ({path})=>request('/files?path='+encodeURIComponent(path))),
+    tool('apply_patch',task.patch,
+      {baseVersion:version, edits:Type.Array(edit,{minItems:1,maxItems:2})},
+      (input,requestId)=>request('/files',{...input,requestId})),
+    ...tools.slice(2)
+  ]
 }
 
 export function renderLog(r) {
@@ -55,6 +68,10 @@ export function renderLog(r) {
 
 export function exerciseSpec(exercise) {
   switch (exercise) {
+    case 'ORDER_PROJECT': return {
+      patch:'Commit one batch. For each writable path replace a unique exact before substring with after. Keep signatures. Use only simple assignments, integer arithmetic (+ - * // %), min, max and return.',
+      prompt:'Fix order settlement for all nonnegative integer cent amounts. Coupon cannot reduce the payable amount below zero. Refund the proportional amount for returned units rounded down to whole cents (0 <= returned <= quantity, quantity positive). '
+    }
     case 'ALLOCATION': return {
       file:'allocation.py',
       patch:'Replace ONLY the last amount expression. Use total, share, single digits, parentheses, + - *. No other syntax.',

@@ -22,7 +22,8 @@ async function request(path,body) {
   return response.json()
 }
 // This process owns a single isolated Pi session.
-if (process.env.RUNDOCK_PAIRS === 'true') {
+const project = exercise === 'ORDER_PROJECT'
+if (project || process.env.RUNDOCK_PAIRS === 'true') {
   globalThis.fetch = connectRetry(globalThis.fetch, log)
 }
 let count=0
@@ -34,9 +35,10 @@ session.subscribe(event=>{
 try {
   log({exercise,provider:session.model.provider,model:session.model.id,tools:session.getActiveToolNames(),format})
   await session.prompt(exerciseSpec(exercise).prompt+
-    'First read_file, run_tests on the initial version, and get_result with the exact returned runId. Then apply_patch to change the return expression. '+
+    (project ? 'First list_files. Read pricing.py, refund.py, order.py and test_public.py using read_file. Run run_tests on version 0, then get_result with its runId. Fix both writable files together using a single apply_patch with two edits. ' :
+    'First read_file, run_tests on the initial version, and get_result with the exact returned runId. Then apply_patch to change the return expression. ')+
     'Run tests again on the new version and get_result. Stop when passed. '+
-    (process.env.RUNDOCK_PAIRS==='true'
+    (project || process.env.RUNDOCK_PAIRS==='true'
       ? 'Final answer must be exactly PASS vN (replace N with the integer version you verified) or UNKNOWN if not verified. '
       : 'Reply briefly stating the verified version or uncertainty. ')+
     (session.model.provider==='bailian'

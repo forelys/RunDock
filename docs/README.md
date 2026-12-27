@@ -4,7 +4,7 @@
 
 ## 当前进度
 
-**恢复开发。** 第二阶段从[017 至 019 订单项目](specs/017-019-project.md)开始。
+**[017 至 019 订单项目](specs/017-019-project.md) 已打通。** Pi 读取四个文件，一次修改两个业务模块，公开复测 2/2、新容器独立验收 5/5。[两次真实会话](experiments/019-order-project.json) 含首次模型请求中断。复现前在执行节点构建 rundock-project:1。
 
 - [016 三题配对](specs/016-pairs.md) 已完成。11 次启动，5 次模型请求中断，6 次独立通过。[配对汇总](experiments/016-coverage.json) 保留全部尝试与首次可判分两种口径。
 
@@ -15,9 +15,9 @@
 
 - [014 事件题](specs/014-event-tasks.md) 两题均完成真实修改、公开复测及全新容器验收。[三次百炼会话](experiments/014-event-trials.json) 含一次改期题请求失败。复用旧库前核对 exercise 列。
 
-## 下一步 · 项目工作区
+## 下一步 · 020 服务端预热
 
-先验证多文件修改，再联调版本库、公开测试和独立验收。
+先读[路线](roadmap.md)与 [008 脚本对照](specs/008-reuse-benchmark.md)，再看 ResourceJournal.create、DockerTestRunner.createProject。先写规格和并发领取反例，确保同一预热容器只能交付一次，镜像匹配，交付后不回池。用例尚未编写，先写再跑 `mvn.cmd "-Dtest=WarmPoolTest" test`。后续由 021 覆盖重启清理。
 
 ## 按问题查找
 

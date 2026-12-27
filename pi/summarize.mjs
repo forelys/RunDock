@@ -17,6 +17,8 @@ export function summarize(dir) {
   }
   const steps = events.filter(e=>e.name).map(({ms,name,input,details:d,error})=>({
     ms,name,version:d?.version ?? d?.sourceVersion ?? input.version ?? input.baseVersion,
+    path:input.path,content:d?.content,edits:input.edits,baseVersion:input.baseVersion,
+    project:d?.report?.project,
     expression:name==='apply_patch'?input.expression:undefined,
     run:alias(d?.runId ?? input.runId),state:d?.state,exitCode:d?.exitCode,
     passed:d?.report?.passed,error
