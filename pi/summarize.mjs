@@ -21,7 +21,7 @@ for (const dir of process.argv.slice(2)) {
   }))
   const evidence = steps.filter(s=>s.name==='get_result' && s.version===frozen.version
     && s.state==='FINISHED' && s.exitCode===0).at(-1)
-  console.log(JSON.stringify({model:events[0].model,format:events[0].format,steps,version:frozen.version,
+  console.log(JSON.stringify({provider:events[0].provider,model:events[0].model,format:events[0].format,steps,version:frozen.version,
     publicPass:evidence?.passed??null,answer:end.answer?.replace(/<think>[\s\S]*?<\/think>/g,'').trim(),stop:end.stop,error:end.error,
     ms:end.ms,calls:end.calls,tokens:end.tokens,...judge},null,2))
 }

@@ -28,7 +28,7 @@ class MysqlDockerTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "RUNDOCK_PI", matches = "true")
-    void localPiSession() throws Exception {
+    void piSession() throws Exception {
         String format = System.getenv().getOrDefault("RUNDOCK_FORMAT", "structured");
         var dir = java.nio.file.Files.createTempDirectory(java.nio.file.Path.of("target"), "pi-trial-").toAbsolutePath();
         var created = http.postForEntity("/workspaces", null, JsonNode.class);
@@ -41,7 +41,8 @@ class MysqlDockerTest {
         builder.directory(dir.toFile());
         builder.redirectErrorStream(true).redirectOutput(dir.resolve("process.log").toFile());
         var environment = builder.environment();
-        environment.keySet().removeIf(key -> !java.util.Set.of("SYSTEMROOT","PATH","TEMP","TMP","WINDIR","PATHEXT")
+        environment.keySet().removeIf(key -> !java.util.Set.of("SYSTEMROOT","PATH","TEMP","TMP","WINDIR","PATHEXT",
+                "RUNDOCK_PROVIDER","RUNDOCK_QWEN_ENV","QWEN_MODEL_ID","QWEN_API_KEY")
                 .contains(key.toUpperCase(java.util.Locale.ROOT)));
         for (String key : new String[]{"HOME","USERPROFILE","PI_CODING_AGENT_DIR"}) environment.put(key,dir.toString());
         Process child = null;

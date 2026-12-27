@@ -2,22 +2,26 @@ import {createAgentSession, DefaultResourceLoader, ModelRuntime, SettingsManager
   from '@earendil-works/pi-coding-agent'
 import {join} from 'node:path'
 import {createTools} from './tools.mjs'
+import {selectProvider} from './provider.mjs'
 
 export async function openSession(dir, request, trace, format) {
   const replay = format === 'replay'
+  const config = selectProvider(replay && !process.env.RUNDOCK_PROVIDER
+    ? {RUNDOCK_PROVIDER:'ollama'} : process.env)
   const runtime = await ModelRuntime.create({
     authPath:join(dir,'auth.json'), modelsPath:null, modelsStorePath:join(dir,'cache.json'),
     allowModelNetwork:false, refreshOnCreate:false
   })
-  const baseUrl = 'http://127.0.0.1:11434/v1'
-  runtime.registerProvider('rundock-local', {
-    api:'openai-completions',baseUrl,apiKey:'ollama',
-    models:[{id:'qwen3:8b',name:'qwen3:8b',input:['text'],reasoning:false,
+  const {baseUrl,provider} = config
+  const cloud = provider === 'bailian'
+  runtime.registerProvider(provider, {
+    api:'openai-completions',baseUrl,apiKey:config.key,
+    models:[{id:config.model,name:config.model,input:['text'],reasoning:cloud,
       contextWindow:8192,maxTokens:600,cost:{input:0,output:0,cacheRead:0,cacheWrite:0},
-      compat:{supportsDeveloperRole:false,supportsStore:false}}]
+      compat:{supportsDeveloperRole:false,supportsStore:false,...(cloud?{thinkingFormat:'qwen'}:{})}}]
   })
-  const model = runtime.getModel('rundock-local','qwen3:8b')
-  if (model?.baseUrl !== baseUrl) throw Error('Local model unavailable')
+  const model = runtime.getModel(provider,config.model)
+  if (model?.baseUrl !== baseUrl) throw Error('Configured model unavailable')
   const settingsManager = SettingsManager.inMemory({retry:{enabled:false},compaction:{enabled:false}})
   const loader = new DefaultResourceLoader({
     cwd:dir, agentDir:dir, settingsManager, noExtensions:true,noSkills:true,noPromptTemplates:true,

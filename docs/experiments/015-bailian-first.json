@@ -1,0 +1,109 @@
+{
+  "provider": "bailian",
+  "model": "qwen3.8-flash",
+  "format": "structured",
+  "steps": [
+    {
+      "ms": 1975,
+      "name": "read_file",
+      "version": 0
+    },
+    {
+      "ms": 2821,
+      "name": "run_tests",
+      "version": 0,
+      "run": "run-1",
+      "state": "QUEUED",
+      "exitCode": null
+    },
+    {
+      "ms": 6934,
+      "name": "get_result",
+      "version": 0,
+      "run": "run-1",
+      "state": "FINISHED",
+      "exitCode": 0,
+      "passed": false
+    },
+    {
+      "ms": 8002,
+      "name": "apply_patch",
+      "version": 1,
+      "expression": "total - share * 2"
+    },
+    {
+      "ms": 9175,
+      "name": "run_tests",
+      "version": 1,
+      "run": "run-2",
+      "state": "QUEUED",
+      "exitCode": null
+    },
+    {
+      "ms": 13309,
+      "name": "get_result",
+      "version": 1,
+      "run": "run-2",
+      "state": "FINISHED",
+      "exitCode": 0,
+      "passed": true
+    },
+    {
+      "ms": 15026,
+      "name": "read_file",
+      "version": 1
+    },
+    {
+      "ms": 16251,
+      "name": "apply_patch",
+      "version": 2,
+      "expression": "total - share - share"
+    },
+    {
+      "ms": 17102,
+      "name": "run_tests",
+      "version": 2,
+      "run": "run-3",
+      "state": "QUEUED",
+      "exitCode": null
+    },
+    {
+      "ms": 21060,
+      "name": "get_result",
+      "version": 2,
+      "run": "run-3",
+      "state": "FINISHED",
+      "exitCode": 0,
+      "passed": true
+    },
+    {
+      "ms": 22016,
+      "name": "apply_patch",
+      "version": 3,
+      "expression": "total - share * 2"
+    },
+    {
+      "ms": 23178,
+      "name": "run_tests",
+      "version": 3,
+      "run": "run-4",
+      "state": "QUEUED",
+      "exitCode": null
+    }
+  ],
+  "version": 3,
+  "publicPass": null,
+  "stop": "aborted",
+  "error": "provider request failed",
+  "ms": 24348,
+  "calls": 13,
+  "tokens": {
+    "input": 10412,
+    "output": 490,
+    "cacheRead": 13312,
+    "cacheWrite": 0,
+    "total": 24214
+  },
+  "accepted": true,
+  "runs": 4
+}
