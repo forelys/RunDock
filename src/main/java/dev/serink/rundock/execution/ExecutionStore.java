@@ -1,4 +1,4 @@
-package dev.serink.rundock;
+package dev.serink.rundock.execution;
 
 import java.io.IOException;
 import java.util.List;
@@ -15,23 +15,23 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.stereotype.Component;
 
-import static dev.serink.rundock.TestRunner.*;
+import static dev.serink.rundock.runtime.TestRunner.*;
 
 @Component
 @Profile("mysql")
-final class ExecutionStore {
-    enum State { QUEUED, RUNNING, FINISHED, UNKNOWN, EXPIRED, STOPPING, TIMING_OUT, CANCELLED, TIMED_OUT }
-    record Execution(UUID runId, UUID workspaceId, String requestId, Scenario scenario,
+public final class ExecutionStore {
+    public enum State { QUEUED, RUNNING, FINISHED, UNKNOWN, EXPIRED, STOPPING, TIMING_OUT, CANCELLED, TIMED_OUT }
+    public record Execution(UUID runId, UUID workspaceId, String requestId, Scenario scenario,
                      Integer sourceVersion, State state, Integer exitCode, Report report) {
-        boolean stopping() { return state == State.STOPPING || state == State.TIMING_OUT; }
-        boolean pending() { return state == State.QUEUED || state == State.RUNNING || stopping(); }
+        public boolean stopping() { return state == State.STOPPING || state == State.TIMING_OUT; }
+        public boolean pending() { return state == State.QUEUED || state == State.RUNNING || stopping(); }
     }
 
     private final JdbcTemplate jdbc;
-    JdbcTemplate database() { return jdbc; }
+    public JdbcTemplate database() { return jdbc; }
     private final ObjectMapper json;
 
-    ExecutionStore(Environment env, ObjectMapper json) {
+    public ExecutionStore(Environment env, ObjectMapper json) {
         var source = new DriverManagerDataSource(env.getRequiredProperty("RUNDOCK_DB_URL"),
                 env.getRequiredProperty("RUNDOCK_DB_USER"), env.getRequiredProperty("RUNDOCK_DB_PASSWORD"));
         new ResourceDatabasePopulator(new ClassPathResource("executions.sql")).execute(source);
@@ -39,11 +39,11 @@ final class ExecutionStore {
         this.json = json;
     }
 
-    Execution insert(UUID id, String key, Scenario scenario) {
+    public Execution insert(UUID id, String key, Scenario scenario) {
         return insert(id, key, scenario, null);
     }
 
-    Execution insert(UUID id, String key, Scenario scenario, Integer version) {
+    public Execution insert(UUID id, String key, Scenario scenario, Integer version) {
         UUID runId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO rundock_execution(run_id,workspace_id,request_id,scenario,source_version,state)
@@ -53,32 +53,32 @@ final class ExecutionStore {
     }
 
     // 每条语句独立提交。查到 QUEUED 不能作为启动依据，只有更新成功才取得执行权。
-    boolean claim(UUID runId) {
+    public boolean claim(UUID runId) {
         return jdbc.update("""
                 UPDATE rundock_execution SET state='RUNNING' WHERE run_id=? AND state='QUEUED'
                 """, runId.toString()) == 1;
     }
 
-    boolean requestStop(UUID id, UUID runId, boolean timeout) {
+    public boolean requestStop(UUID id, UUID runId, boolean timeout) {
         return jdbc.update("""
                 UPDATE rundock_execution SET state=IF(state='QUEUED','CANCELLED',?)
                 WHERE workspace_id=? AND run_id=? AND state IN ('QUEUED','RUNNING')
                 """, timeout ? "TIMING_OUT" : "STOPPING", id.toString(), runId.toString()) == 1;
     }
 
-    void confirmStop(UUID runId) {
+    public void confirmStop(UUID runId) {
         jdbc.update("""
                 UPDATE rundock_execution SET state=IF(state='STOPPING','CANCELLED','TIMED_OUT')
                 WHERE run_id=? AND state IN ('STOPPING','TIMING_OUT')
                 """, runId.toString());
     }
 
-    Execution byRun(UUID id, UUID runId) {
+    public Execution byRun(UUID id, UUID runId) {
         return jdbc.query("SELECT * FROM rundock_execution WHERE workspace_id=? AND run_id=?",
                 reader(), id.toString(), runId.toString()).stream().findFirst().orElse(null);
     }
 
-    boolean complete(UUID runId, State state, Integer exit, Report report) {
+    public boolean complete(UUID runId, State state, Integer exit, Report report) {
         if (state != State.FINISHED && state != State.UNKNOWN && state != State.EXPIRED)
             throw new IllegalArgumentException();
         try {
@@ -92,12 +92,12 @@ final class ExecutionStore {
         }
     }
 
-    Execution find(UUID id, String key) {
+    public Execution find(UUID id, String key) {
         return jdbc.query("SELECT * FROM rundock_execution WHERE workspace_id=? AND request_id=?",
                 reader(), id.toString(), key).stream().findFirst().orElse(null);
     }
 
-    List<Execution> history(UUID id) {
+    public List<Execution> history(UUID id) {
         return jdbc.query("SELECT * FROM rundock_execution WHERE workspace_id=? ORDER BY seq",
                 reader(), id.toString());
     }

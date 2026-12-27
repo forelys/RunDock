@@ -1,4 +1,4 @@
-package dev.serink.rundock;
+package dev.serink.rundock.workspace;
 
 import java.util.UUID;
 

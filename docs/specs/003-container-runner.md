@@ -32,7 +32,7 @@ try {
 
 ## 取舍与证据
 
-- [接口测试](../../src/test/java/dev/serink/rundock/WorkspaceApiTest.java) 新增 EXIT_7 后先得到 400。实现后 200 表示本轮已有终态，分别检查 exitCode 与 report.passed。清理失败时禁止继续执行，允许再次 DELETE。
-- [真实 HTTP 测试](../../src/test/java/dev/serink/rundock/DockerIntegrationTest.java) 在随机端口启动应用。首次联调打包 10 项全过。首轮 0.09，第二轮读到 0.09 并通过，第三轮退出 7 且重试返回相同记录，第四轮仍读到 0.10。查询恰好四条，两次释放均按标签查无容器，新区 previousActual 为空。
-- [容器执行器](../../src/main/java/dev/serink/rundock/DockerTestRunner.java) 用 sleep 300 和 --rm 限制容器总寿命。/work 是 4 MiB 临时文件系统。仅保留上一轮金额，历史报告在 Java 内存。默认本地模式不模拟文件，previousActual 恒为空。
+- [接口测试](../../src/test/java/dev/serink/rundock/workspace/WorkspaceApiTest.java) 新增 EXIT_7 后先得到 400。实现后 200 表示本轮已有终态，分别检查 exitCode 与 report.passed。清理失败时禁止继续执行，允许再次 DELETE。
+- [真实 HTTP 测试](../../src/test/java/dev/serink/rundock/runtime/DockerIntegrationTest.java) 在随机端口启动应用。首次联调打包 10 项全过。首轮 0.09，第二轮读到 0.09 并通过，第三轮退出 7 且重试返回相同记录，第四轮仍读到 0.10。查询恰好四条，两次释放均按标签查无容器，新区 previousActual 为空。
+- [容器执行器](../../src/main/java/dev/serink/rundock/runtime/DockerTestRunner.java) 用 sleep 300 和 --rm 限制容器总寿命。/work 是 4 MiB 临时文件系统。仅保留上一轮金额，历史报告在 Java 内存。默认本地模式不模拟文件，previousActual 恒为空。
 - SSH 等待命令结束最多 15 秒，标准输出超过 8 KiB 仍消费并拒绝解析，丢弃标准错误。传输异常或报告无效返回 502，不写完成记录。断连不能证明进程已停止，重试可能重复执行。容器自行到期后服务也尚未同步状态。只用于固定样例。

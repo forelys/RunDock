@@ -1,4 +1,10 @@
-package dev.serink.rundock;
+package dev.serink.rundock.workspace;
+
+import dev.serink.rundock.execution.ExecutionDispatcher;
+import dev.serink.rundock.execution.ExecutionStore;
+import dev.serink.rundock.runtime.DockerTestRunner;
+import dev.serink.rundock.runtime.SshCommand;
+import dev.serink.rundock.runtime.TestRunner;
 
 import java.time.Instant;
 import java.time.InstantSource;
@@ -46,11 +52,11 @@ class DockerRecoveryTest {
         var docker = new DockerTestRunner(ssh,json);
         var now = new java.util.concurrent.atomic.AtomicReference<>(Instant.now());
         var journal = new ResourceJournal(store,docker,now::get);
-        var service = new WorkspaceController(docker,now::get,Optional.of(dispatcher),Optional.of(journal));
+        var service = new WorkspaceService(docker,now::get,Optional.of(dispatcher),Optional.of(journal));
         var multi = service.create(Workspace.Mode.MULTI).workspaceId();
         var once = service.create(Workspace.Mode.ONCE).workspaceId();
         try {
-            service.submit(multi,new WorkspaceController.Submission("a", TestRunner.Scenario.ROUND_EACH,null));
+            service.submit(multi,new WorkspaceService.Submission("a", TestRunner.Scenario.ROUND_EACH,null));
             awaitIdle(service);
             var before = service.capacity();
             assertThat(before.executions().busyWorkers()).isZero();
@@ -61,18 +67,18 @@ class DockerRecoveryTest {
             var memory = ssh.run("docker stats --no-stream --format '{{.MemUsage}}' " + cid,new byte[0]);
             assertThat(memory.code()).isZero();
             long t = System.nanoTime();
-            service.submit(once,new WorkspaceController.Submission("short", TestRunner.Scenario.BALANCE_LAST,null));
+            service.submit(once,new WorkspaceService.Submission("short", TestRunner.Scenario.BALANCE_LAST,null));
             awaitIdle(service);
             long end = System.nanoTime();
             assertThat(service.capacity().environments().occupied()).isEqualTo(1);
             assertThat(docker.exists(once)).isFalse();
             now.updateAndGet(i -> i.plusSeconds(59));
-            service.submit(multi,new WorkspaceController.Submission("b", TestRunner.Scenario.BALANCE_LAST,null));
+            service.submit(multi,new WorkspaceService.Submission("b", TestRunner.Scenario.BALANCE_LAST,null));
             awaitIdle(service);
             assertThat(store.find(multi,"b").report().previousActual()).isEqualByComparingTo("0.09");
             now.updateAndGet(i -> i.plusSeconds(60));
             org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                    service.submit(multi,new WorkspaceController.Submission("late",TestRunner.Scenario.ROUND_EACH,null)))
+                    service.submit(multi,new WorkspaceService.Submission("late",TestRunner.Scenario.ROUND_EACH,null)))
                     .isInstanceOf(Workspace.Released.class);
             long expired = System.nanoTime();
             service.sweep();
@@ -87,7 +93,7 @@ class DockerRecoveryTest {
         }
     }
 
-    private void awaitIdle(WorkspaceController service) {
+    private void awaitIdle(WorkspaceService service) {
         org.awaitility.Awaitility.await().atMost(45, java.util.concurrent.TimeUnit.SECONDS)
                 .until(() -> service.capacity().executions().admitted() == 0);
     }
@@ -109,7 +115,7 @@ class DockerRecoveryTest {
             String cid = docker.locate(id, attempt);
             assertThat(cid).hasSize(64);
             var clock = InstantSource.system();
-            var controller = new WorkspaceController(docker, clock, Optional.of(dispatcher),
+            var controller = new WorkspaceService(docker, clock, Optional.of(dispatcher),
                     Optional.of(new ResourceJournal(store, docker, clock)));
             assertThat(controller.status(id).expiresAt().toEpochMilli()).isEqualTo(row.get("expires_ms"));
             assertThat(store.database().queryForObject("SELECT container_id FROM rundock_workspace WHERE workspace_id=?",
@@ -141,12 +147,12 @@ class DockerRecoveryTest {
         try {
             docker.executeIn(cid, TestRunner.Scenario.ROUND_EACH);
             foreign = ssh.run("docker run -d --rm --pull=never --network none --read-only --cap-drop ALL "
-                    + "--user 65534:65534 --label dev.serink.rundock.workspace=" + id
+                    + "--user 65534:65534 --label dev.serink.rundock.undefined.workspace=" + id
                     + " --entrypoint /bin/sleep python:3.12-alpine 180", new byte[0]).stdout();
             assertThat(foreign).matches("[a-f0-9]{64}");
             long start = System.nanoTime();
             var journal = new ResourceJournal(store, docker, clock);
-            var controller = new WorkspaceController(docker, clock, Optional.of(dispatcher),
+            var controller = new WorkspaceService(docker, clock, Optional.of(dispatcher),
                     Optional.of(journal));
             long attached = System.nanoTime();
             controller.retryUnresolved();

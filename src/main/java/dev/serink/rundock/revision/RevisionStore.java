@@ -1,22 +1,22 @@
-package dev.serink.rundock;
+package dev.serink.rundock.revision;
 
 import java.util.UUID;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-final class RevisionStore {
-    static final class Conflict extends RuntimeException {}
-    record Source(int version, String expression, String code) {}
+public final class RevisionStore {
+    public static final class Conflict extends RuntimeException {}
+    public record Source(int version, String expression, String code) {}
     private final JdbcTemplate db;
 
-    RevisionStore(ExecutionStore store) { db = store.database(); }
+    public RevisionStore(JdbcTemplate db) { this.db = db; }
 
     private Source source(int version, String expression) {
         return new Source(version, expression, AllocationSource.render(expression));
     }
 
-    Source read(UUID id) {
+    public Source read(UUID id) {
         return db.query("""
                 SELECT revision,expr FROM rundock_patch WHERE workspace_id=? ORDER BY revision DESC LIMIT 1
                 """, (rs, n) -> source(rs.getInt(1), rs.getString(2)), id.toString())
@@ -28,13 +28,13 @@ final class RevisionStore {
                 Boolean.class, id.toString()));
     }
 
-    Source requireCurrent(UUID id, int version) {
+    public Source requireCurrent(UUID id, int version) {
         var current = read(id);
         if (current.version != version || frozen(id)) throw new Conflict();
         return current;
     }
 
-    Source apply(UUID id, String key, int base, String expr) {
+    public Source apply(UUID id, String key, int base, String expr) {
         var prior = db.query("SELECT revision,expr FROM rundock_patch WHERE workspace_id=? AND request_id=?",
                 (rs,n) -> source(rs.getInt(1),rs.getString(2)), id.toString(), key);
         if (!prior.isEmpty()) {
@@ -51,7 +51,7 @@ final class RevisionStore {
         return next;
     }
 
-    Source freeze(UUID id, int version) {
+    public Source freeze(UUID id, int version) {
         var current = read(id);
         if (current.version != version) throw new Conflict();
         if (!frozen(id)) db.update("INSERT INTO rundock_freeze(workspace_id,revision) VALUES(?,?)",

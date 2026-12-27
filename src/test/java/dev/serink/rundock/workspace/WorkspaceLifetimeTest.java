@@ -1,4 +1,7 @@
-package dev.serink.rundock;
+package dev.serink.rundock.workspace;
+
+import dev.serink.rundock.runtime.LocalTestRunner;
+import dev.serink.rundock.runtime.TestRunner;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -9,10 +12,10 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 
-import static dev.serink.rundock.TestRunner.Scenario.ROUND_EACH;
-import static dev.serink.rundock.Workspace.Mode.MULTI;
-import static dev.serink.rundock.Workspace.Mode.ONCE;
-import static dev.serink.rundock.Workspace.State.*;
+import static dev.serink.rundock.runtime.TestRunner.Scenario.ROUND_EACH;
+import static dev.serink.rundock.workspace.Workspace.Mode.MULTI;
+import static dev.serink.rundock.workspace.Workspace.Mode.ONCE;
+import static dev.serink.rundock.workspace.Workspace.State.*;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.*;
 

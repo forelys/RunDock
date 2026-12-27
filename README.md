@@ -5,7 +5,7 @@
 RunDock 是面向编程 Agent 的单机工作区实验项目。用一道金额分摊练习验证三个问题。重复提交会不会重复执行？取消返回时进程是否已经消失？重启后如何找到正确的容器，并区分旧报告和本轮结果？
 
 ```text
-Pi + 本机 Ollama → 四个任务工具 → Spring Boot API
+Pi + 百炼或 Ollama → 四个任务工具 → Spring Boot API
                                    ├─ MySQL 执行记录、租期、源码版本
                                    └─ SSH → Docker → Python 运行与复测
 冻结结果 → 删除原环境 → 新容器独立判分
@@ -22,7 +22,7 @@ Pi + 本机 Ollama → 四个任务工具 → Spring Boot API
 
 联合模式需独占数据库且连接同一 Docker 守护进程。对于确认归属的过期或未决环境，启动时可能执行清理。旧数据库先核对 009 的迁移说明。多轮工作区默认空闲 60 秒，最长 240 秒。运行中取消会销毁整个工作区，丢弃临时文件。
 
-**实验记录**　[60 项复用与预热实验](docs/specs/008-reuse-benchmark.md) · [Pi 真实修复轨迹](docs/specs/010-pi.md) · [旧报告误判与追加核验](docs/specs/011-feedback.md)
+**实验记录**　[百炼接入与模块说明](docs/specs/015-bailian-modules.md) · [60 项复用与预热实验](docs/specs/008-reuse-benchmark.md) · [Pi 真实修复轨迹](docs/specs/010-pi.md) · [旧报告误判与追加核验](docs/specs/011-feedback.md)
 
 在 Windows 安装 MySQL 并把 bin 加入 PATH 后，先运行 `mvn.cmd package` 缓存依赖，再用 PowerShell 7 运行 `.\scripts\test-mysql.ps1`。脚本新建独立临时库，退出时清理。默认演示使用 `.\scripts\demo-lifetime.ps1`，异步取消演示用 `.\scripts\demo-cancel.ps1`。
 
@@ -60,11 +60,11 @@ java.exe -jar target/rundock-0.1.0-SNAPSHOT.jar
 
 ## 默认同步模式的调用链
 
-1. [WorkspaceController](src/main/java/dev/serink/rundock/WorkspaceController.java) 把 HTTP 请求映射到工作区。workspaceId 确定在哪组历史记录中查找。不同工作区都可以使用 a。
-2. [Workspace.submit](src/main/java/dev/serink/rundock/Workspace.java) 判断同一个 requestId 是否已存在。只允许一个枚举参数，所以直接比较 scenario 即可。遇到相同输入返回旧结果，遇到冲突返回 409，只有首次提交才调用执行器。
-3. [TestRunner](src/main/java/dev/serink/rundock/TestRunner.java) 规定执行器的输入与结果。[LocalTestRunner](src/main/java/dev/serink/rundock/LocalTestRunner.java) 做两种分摊计算。以后可替换具体执行器，复用请求语义和测试。
+1. [WorkspaceController](src/main/java/dev/serink/rundock/workspace/WorkspaceController.java) 校验请求，由 [WorkspaceService](src/main/java/dev/serink/rundock/workspace/WorkspaceService.java) 按 workspaceId 查找工作区，选择同步或异步执行。不同工作区都可以使用 a。
+2. [Workspace.submit](src/main/java/dev/serink/rundock/workspace/Workspace.java) 判断同一个 requestId 是否已存在。只允许一个枚举参数，所以直接比较 scenario 即可。遇到相同输入返回旧结果，遇到冲突返回 409，只有首次提交才调用执行器。
+3. [TestRunner](src/main/java/dev/serink/rundock/runtime/TestRunner.java) 规定执行器的输入与结果。[LocalTestRunner](src/main/java/dev/serink/rundock/runtime/LocalTestRunner.java) 做两种分摊计算。以后可替换具体执行器，复用请求语义和测试。
 
-在 IDEA 里给 Workspace.submit 的 runs.get、runner.execute、runs.put 打断点。按顺序提交四次，预期查重四次、执行两次、写入两次。也可以直接调试 [接口测试](src/test/java/dev/serink/rundock/WorkspaceApiTest.java) 的第一个用例，省去手动发请求。
+在 IDEA 里给 Workspace.submit 的 runs.get、runner.execute、runs.put 打断点。按顺序提交四次，预期查重四次、执行两次、写入两次。也可以直接调试 [接口测试](src/test/java/dev/serink/rundock/workspace/WorkspaceApiTest.java) 的第一个用例，省去手动发请求。
 
 ## 为什么只用 ConcurrentHashMap 还不够
 
@@ -72,7 +72,7 @@ java.exe -jar target/rundock-0.1.0-SNAPSHOT.jar
 
 本课采用每个 Workspace 对象一把锁，覆盖查重、执行、保存三个步骤。不同工作区使用不同的锁。这里有意让同一个工作区串行执行，因为测试以后可能会修改同一份文件。
 
-[并发测试](src/test/java/dev/serink/rundock/WorkspaceTest.java) 让 12 个线程在屏障处集合，再一同提交。除了比较返回结果，还对执行器计数。可以用下面的命令单独跑它。
+[并发测试](src/test/java/dev/serink/rundock/workspace/WorkspaceTest.java) 让 12 个线程在屏障处集合，再一同提交。除了比较返回结果，还对执行器计数。可以用下面的命令单独跑它。
 
 ```powershell
 mvn.cmd "-Dtest=WorkspaceTest" test

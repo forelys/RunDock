@@ -1,4 +1,4 @@
-package dev.serink.rundock;
+package dev.serink.rundock.runtime;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -14,7 +14,7 @@ public interface TestRunner {
 
     final class SampleExited extends RuntimeException {}
     final class Unavailable extends RuntimeException {
-        Unavailable(String stage) { super(stage); }
+        public Unavailable(String stage) { super(stage); }
     }
 
     default void open(UUID workspaceId) {}

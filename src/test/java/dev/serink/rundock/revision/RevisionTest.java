@@ -1,4 +1,6 @@
-package dev.serink.rundock;
+package dev.serink.rundock.revision;
+
+import dev.serink.rundock.execution.ExecutionStore;
 
 import java.util.UUID;
 
@@ -18,7 +20,7 @@ class RevisionTest {
 
     @Test
     void replayBeforeVersionCheckAndFreezeCannotBeBypassed() {
-        var edits = new RevisionStore(store);
+        var edits = new RevisionStore(store.database());
         UUID id = UUID.randomUUID();
         assertThat(edits.read(id).version()).isZero();
         var first = edits.apply(id, "a", 0, "share + 1");

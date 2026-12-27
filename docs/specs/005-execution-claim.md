@@ -38,13 +38,13 @@ Invoke-RestMethod -Uri "$root/$id"
 
 ## 关键决策
 
-1. [调度入口](../../src/main/java/dev/serink/rundock/ExecutionDispatcher.java) 在单 JVM 内串行处理准入。先检查同键重放，再检查工作区和总名额。数据库唯一键为工作区与区分大小写的 requestId。当前输入只有固定样例，后续加入补丁时还需绑定版本。
-2. [执行记录](../../src/main/java/dev/serink/rundock/ExecutionStore.java) 通过独立自动提交语句读写。两个线程都可看到 QUEUED，但只有一个能把它改成 RUNNING。终态写回也检查来源状态。只有执行记录落库，未实现重启后重新调度。受理后若数据库或服务中断，行可能停留在 QUEUED 或 RUNNING，需后续核对。
-3. [工作区](../../src/main/java/dev/serink/rundock/Workspace.java) 绑定排队的 runId。排队时 DELETE 与续期返回 409，运行中沿用 004 等待锁的语义。FINISHED 包含断言失败与退出 7，业务结果另看 exitCode 与 report。UNKNOWN 代表启动或执行结果无法确认。EXPIRED 代表排队超过工作区最长寿命，未调用执行器。结果提交与资源释放是两个时刻。
+1. [调度入口](../../src/main/java/dev/serink/rundock/execution/ExecutionDispatcher.java) 在单 JVM 内串行处理准入。先检查同键重放，再检查工作区和总名额。数据库唯一键为工作区与区分大小写的 requestId。当前输入只有固定样例，后续加入补丁时还需绑定版本。
+2. [执行记录](../../src/main/java/dev/serink/rundock/execution/ExecutionStore.java) 通过独立自动提交语句读写。两个线程都可看到 QUEUED，但只有一个能把它改成 RUNNING。终态写回也检查来源状态。只有执行记录落库，未实现重启后重新调度。受理后若数据库或服务中断，行可能停留在 QUEUED 或 RUNNING，需后续核对。
+3. [工作区](../../src/main/java/dev/serink/rundock/workspace/Workspace.java) 绑定排队的 runId。排队时 DELETE 与续期返回 409，运行中沿用 004 等待锁的语义。FINISHED 包含断言失败与退出 7，业务结果另看 exitCode 与 report。UNKNOWN 代表启动或执行结果无法确认。EXPIRED 代表排队超过工作区最长寿命，未调用执行器。结果提交与资源释放是两个时刻。
 4. 固定两个工作线程与六个总名额。工作线程负责执行和同步清理，慢清理也占名额。闲置容器数量尚未限制。数据库使用 DriverManagerDataSource，每次操作新建连接，未做吞吐优化。重启后只可按原工作区 ID 查询已有历史，提交需要存活的内存工作区。
 
 ## 2026-12-26 验收
 
 - 先运行首次提交测试，旧实现预期 202 实际 200。实现后，联合打包 30 项通过，失败、错误、跳过均为 0。
-- [MySQL 与可控执行器](../../src/test/java/dev/serink/rundock/MysqlExecutionTest.java) 用屏障让两个线程争同一行，领取结果一真一假，执行器调用一次。旧完成写入被拒绝。另一个测试让执行器等待，用独立连接执行 SELECT ... FOR UPDATE NOWAIT 成功读到 RUNNING，确认领取行锁没有跨执行持有。运行中重试返回原 ID，换参数 409，第七项 429 且无记录。覆盖排队过期与执行结果未知。
-- [真实 HTTP、MySQL 与 Docker](../../src/test/java/dev/serink/rundock/MysqlDockerTest.java) 一次性提交返回 202，完成后按标签查无容器，库中合计 0.10，历史唯一，重放返回 200 与原结果。未在真实容器中注入取消或进程失联。
+- [MySQL 与可控执行器](../../src/test/java/dev/serink/rundock/workspace/MysqlExecutionTest.java) 用屏障让两个线程争同一行，领取结果一真一假，执行器调用一次。旧完成写入被拒绝。另一个测试让执行器等待，用独立连接执行 SELECT ... FOR UPDATE NOWAIT 成功读到 RUNNING，确认领取行锁没有跨执行持有。运行中重试返回原 ID，换参数 409，第七项 429 且无记录。覆盖排队过期与执行结果未知。
+- [真实 HTTP、MySQL 与 Docker](../../src/test/java/dev/serink/rundock/runtime/MysqlDockerTest.java) 一次性提交返回 202，完成后按标签查无容器，库中合计 0.10，历史唯一，重放返回 200 与原结果。未在真实容器中注入取消或进程失联。

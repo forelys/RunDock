@@ -1,4 +1,9 @@
-package dev.serink.rundock;
+package dev.serink.rundock.workspace;
+
+import dev.serink.rundock.execution.ExecutionStore;
+import dev.serink.rundock.execution.ExecutionTarget;
+import dev.serink.rundock.revision.RevisionStore;
+import dev.serink.rundock.runtime.TestRunner;
 
 import java.time.Instant;
 import java.time.InstantSource;
@@ -7,10 +12,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import dev.serink.rundock.TestRunner.Report;
-import dev.serink.rundock.TestRunner.Scenario;
+import dev.serink.rundock.runtime.TestRunner.Report;
+import dev.serink.rundock.runtime.TestRunner.Scenario;
 
-final class Workspace {
+final class Workspace implements ExecutionTarget {
     record Run(UUID runId, String requestId, Scenario scenario, int exitCode, Report report) {}
 
     static final class Released extends RuntimeException {}
@@ -31,11 +36,13 @@ final class Workspace {
     private UUID reservedRun;
     private Runnable afterCleanup = () -> {};
 
-    long remainingMillis() {
+    @Override
+    public long remainingMillis() {
         return Math.max(0, java.time.Duration.between(clock.instant(), maxUntil).toMillis());
     }
 
-    void requestStop() {
+    @Override
+    public void requestStop() {
         runner.requestStop(id);
     }
 
@@ -99,18 +106,24 @@ final class Workspace {
 
     static final class SingleUse extends RuntimeException {}
 
-    void requireIdle() {
+    @Override
+    public void requireIdle() {
         State state = status().state();
         if (state == State.RUNNING || state == State.QUEUED) throw new Busy();
         if (state != State.READY) throw new Released();
     }
 
-    synchronized RevisionStore.Source patch(RevisionStore versions, WorkspaceController.Patch body) {
+    synchronized RevisionStore.Source patch(RevisionStore versions, String key, int base, String expression) {
         requireIdle();
         int previous = versions.read(id).version();
-        var source = versions.apply(id, body.requestId(), body.baseVersion(), body.expression());
+        var source = versions.apply(id, key, base, expression);
         if (source.version() > previous) ready();
         return source;
+    }
+
+    synchronized RevisionStore.Source freeze(RevisionStore versions, int version) {
+        requireIdle();
+        return versions.freeze(id, version);
     }
 
     void reap(Status observed) {
@@ -174,16 +187,18 @@ final class Workspace {
         return enqueue(store, key, scenario, null);
     }
 
-    synchronized ExecutionStore.Execution enqueue(ExecutionStore store, String key, Scenario scenario, Integer version) {
+    @Override
+    public synchronized ExecutionStore.Execution enqueue(ExecutionStore store, String key, Scenario scenario, Integer version) {
         if (status().state() != State.READY) throw new Released();
-        if (version != null) new RevisionStore(store).requireCurrent(id, version);
+        if (version != null) new RevisionStore(store.database()).requireCurrent(id, version);
         var entry = store.insert(id, key, scenario, version);
         reservedRun = entry.runId();
         transition(State.QUEUED, null);
         return entry;
     }
 
-    synchronized void runClaimed(ExecutionStore store, ExecutionStore.Execution entry) {
+    @Override
+    public synchronized void runClaimed(ExecutionStore store, ExecutionStore.Execution entry) {
         if (current.state() != State.QUEUED || !entry.runId().equals(reservedRun)
                 || !id.equals(entry.workspaceId())) throw new IllegalStateException("No matching reservation");
         reservedRun = null;
@@ -198,7 +213,7 @@ final class Workspace {
             Run run;
             try {
                 if (entry.scenario() == Scenario.PUBLIC_V1) {
-                    var code = new RevisionStore(store).requireCurrent(id, entry.sourceVersion()).code();
+                    var code = new RevisionStore(store.database()).requireCurrent(id, entry.sourceVersion()).code();
                     run = new Run(entry.runId(), entry.requestId(), entry.scenario(), 0, runner.testSource(code));
                 } else run = invoke(entry.runId(), entry.requestId(), entry.scenario());
             } catch (RuntimeException failure) {
@@ -215,7 +230,8 @@ final class Workspace {
         }
     }
 
-    synchronized void abandonReservation(UUID runId) {
+    @Override
+    public synchronized void abandonReservation(UUID runId) {
         if (current.state() == State.QUEUED && runId.equals(reservedRun)) {
             reservedRun = null;
             transition(State.CLEANING, null);

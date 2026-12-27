@@ -1,4 +1,4 @@
-package dev.serink.rundock;
+package dev.serink.rundock.revision;
 
 import org.junit.jupiter.api.Test;
 

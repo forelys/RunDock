@@ -4,7 +4,7 @@
 
 ## 问题与假设
 
-原先 [Workspace](../../src/main/java/dev/serink/rundock/Workspace.java) 的 submit 和 history 都锁住同一个对象。前者等待 runner.execute 返回时，后者也无法进入。
+原先 [Workspace](../../src/main/java/dev/serink/rundock/workspace/Workspace.java) 的 submit 和 history 都锁住同一个对象。前者等待 runner.execute 返回时，后者也无法进入。
 
 ## 验收条件
 
@@ -17,7 +17,7 @@
 
 ## 如何排除测试本身造成的阻塞
 
-1. 在 [WorkspaceTest](../../src/test/java/dev/serink/rundock/WorkspaceTest.java) 里先完成 A。用两个独立信号表示 B 已进入执行器、允许 B 返回。不要靠休眠推测 B 何时开始。
+1. 在 [WorkspaceTest](../../src/test/java/dev/serink/rundock/workspace/WorkspaceTest.java) 里先完成 A。用两个独立信号表示 B 已进入执行器、允许 B 返回。不要靠休眠推测 B 何时开始。
 2. 给提交和查询各留一个线程。若共用单线程池，查询会排在 B 后面，即使实现正确也会超时。查询线程在调用 `history()` 前发出已启动信号，主线程收到信号后再限时等待查询结果。
 3. 无论断言是否通过，在关闭线程池**之前**用 `finally` 放行 B。所有屏障等待都设超时，B 的保护超时要覆盖查询窗口。正常路径等 B 结束后再查一次，确认历史按顺序包含 A、B。
 

@@ -1,4 +1,4 @@
-package dev.serink.rundock;
+package dev.serink.rundock.runtime;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -13,7 +13,7 @@ import static java.math.BigDecimal.valueOf;
 /** 只运行内置的两种分摊算法，不接收代码、命令或宿主机路径。 */
 @Component
 @Profile("!docker")
-class LocalTestRunner implements TestRunner {
+public class LocalTestRunner implements TestRunner {
     @Override
     public Report execute(UUID workspaceId, Scenario scenario) {
         var total = new BigDecimal("0.10");

@@ -1,4 +1,4 @@
-package dev.serink.rundock;
+package dev.serink.rundock.runtime;
 
 import java.time.Instant;
 import java.time.InstantSource;

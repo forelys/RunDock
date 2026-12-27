@@ -1,4 +1,4 @@
-package dev.serink.rundock;
+package dev.serink.rundock.runtime;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

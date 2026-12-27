@@ -16,10 +16,10 @@
 
 客户端第一次发送前就生成 requestId。丢失响应时客户端没有服务端生成的 runId，仍可凭 requestId 找回结果。用输入内容本身去重会合并 E 中两次有意发起的测试。当前输入只有 scenario，直接比较枚举就能识别冲突。
 
-[Workspace.submit](../../src/main/java/dev/serink/rundock/Workspace.java) 对单个工作区的查重、执行、保存加锁。并发 Map 只能保证单次操作安全，两个线程可能都查到空并分别调用执行器。D 对执行次数做断言，能观察到仅检查历史条数会遗漏的问题。第一版慢执行会拖住同工作区的历史查询，后续改动见 [002](002-history.md)。
+[Workspace.submit](../../src/main/java/dev/serink/rundock/workspace/Workspace.java) 对单个工作区的查重、执行、保存加锁。并发 Map 只能保证单次操作安全，两个线程可能都查到空并分别调用执行器。D 对执行次数做断言，能观察到仅检查历史条数会遗漏的问题。第一版慢执行会拖住同工作区的历史查询，后续改动见 [002](002-history.md)。
 
 ## 验证入口
 
-- [WorkspaceApiTest](../../src/test/java/dev/serink/rundock/WorkspaceApiTest.java) 覆盖 A、B、C，[WorkspaceTest](../../src/test/java/dev/serink/rundock/WorkspaceTest.java) 覆盖 D、E。
+- [WorkspaceApiTest](../../src/test/java/dev/serink/rundock/workspace/WorkspaceApiTest.java) 覆盖 A、B、C，[WorkspaceTest](../../src/test/java/dev/serink/rundock/workspace/WorkspaceTest.java) 覆盖 D、E。
 - 在仓库根目录运行 `mvn.cmd test`。观察请求和结果可按 [第 1 课](../../README.md) 启动服务并运行 [demo.ps1](../../demo.ps1)。
 - A–D 随第一课入库。E 是补充的回归用例。2026-12-22 执行 `mvn.cmd -o -B -ntp test`，3 个接口测试、2 个工作区测试全部通过。后续改并发模型时要保留这五条对外行为，若有意改变接口，先更新对应验收条件。

@@ -1,4 +1,9 @@
-package dev.serink.rundock;
+package dev.serink.rundock.workspace;
+
+import dev.serink.rundock.execution.ExecutionStore;
+import dev.serink.rundock.revision.RevisionStore;
+import dev.serink.rundock.runtime.DockerTestRunner;
+import dev.serink.rundock.runtime.TestRunner;
 
 import java.time.Instant;
 import java.time.InstantSource;
@@ -10,7 +15,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import static dev.serink.rundock.Workspace.*;
+import static dev.serink.rundock.workspace.Workspace.*;
 
 /** 单控制器持有独立库。恢复前必须确认旧控制器已退出。 */
 @Component
@@ -35,7 +40,7 @@ final class ResourceJournal {
     private final ExecutionStore store;
     private final DockerTestRunner docker;
     private final InstantSource clock;
-    RevisionStore revisions() { return new RevisionStore(store); }
+    RevisionStore revisions() { return new RevisionStore(store.database()); }
 
     ResourceJournal(ExecutionStore store, DockerTestRunner docker, InstantSource clock) {
         this.db = store.database();

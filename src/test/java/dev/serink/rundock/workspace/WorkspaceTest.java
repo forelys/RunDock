@@ -1,4 +1,7 @@
-package dev.serink.rundock;
+package dev.serink.rundock.workspace;
+
+import dev.serink.rundock.runtime.LocalTestRunner;
+import dev.serink.rundock.runtime.TestRunner;
 
 import java.util.ArrayList;
 import java.util.UUID;
@@ -11,8 +14,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
-import static dev.serink.rundock.TestRunner.Scenario.BALANCE_LAST;
-import static dev.serink.rundock.TestRunner.Scenario.ROUND_EACH;
+import static dev.serink.rundock.runtime.TestRunner.Scenario.BALANCE_LAST;
+import static dev.serink.rundock.runtime.TestRunner.Scenario.ROUND_EACH;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

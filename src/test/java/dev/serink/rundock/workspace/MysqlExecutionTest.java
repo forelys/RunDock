@@ -1,4 +1,9 @@
-package dev.serink.rundock;
+package dev.serink.rundock.workspace;
+
+import dev.serink.rundock.execution.ExecutionDispatcher;
+import dev.serink.rundock.execution.ExecutionStore;
+import dev.serink.rundock.runtime.LocalTestRunner;
+import dev.serink.rundock.runtime.TestRunner;
 
 import java.util.UUID;
 import java.util.concurrent.*;
@@ -10,7 +15,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.dao.DuplicateKeyException;
 import static org.assertj.core.api.Assertions.*;
 import static org.awaitility.Awaitility.await;
-import static dev.serink.rundock.TestRunner.Scenario.ROUND_EACH;
+import static dev.serink.rundock.runtime.TestRunner.Scenario.ROUND_EACH;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import com.fasterxml.jackson.databind.ObjectMapper;

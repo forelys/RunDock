@@ -4,7 +4,7 @@
 
 ## 2026-12-27 定向测试
 
-[DispatchLoadTest](../../src/test/java/dev/serink/rundock/DispatchLoadTest.java) 首次通过，属于 005 和 012 的回归覆盖。PowerShell 运行如下命令，原始样本写入 target/surefire-reports 下对应 XML 的 Load clients 行。
+[DispatchLoadTest](../../src/test/java/dev/serink/rundock/workspace/DispatchLoadTest.java) 首次通过，属于 005 和 012 的回归覆盖。PowerShell 运行如下命令，原始样本写入 target/surefire-reports 下对应 XML 的 Load clients 行。
 
 ```powershell
 try {

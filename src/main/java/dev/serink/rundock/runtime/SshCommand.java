@@ -1,4 +1,4 @@
-package dev.serink.rundock;
+package dev.serink.rundock.runtime;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -16,26 +16,26 @@ import org.springframework.stereotype.Component;
 
 @Component
 @Profile("docker")
-final class SshCommand {
-    record Result(int code, String stdout) {}
+public final class SshCommand {
+    public record Result(int code, String stdout) {}
 
     private final JSch client = new JSch();
     private final String user;
     private final String host;
     private final String password;
 
-    SshCommand(Environment env) throws JSchException {
+    public SshCommand(Environment env) throws JSchException {
         user = env.getRequiredProperty("RUNDOCK_SSH_USER");
         host = env.getRequiredProperty("RUNDOCK_SSH_HOST");
         password = env.getRequiredProperty("RUNDOCK_SSH_PASSWORD");
         client.setKnownHosts(env.getRequiredProperty("RUNDOCK_KNOWN_HOSTS"));
     }
 
-    Result run(String command, byte[] input) {
+    public Result run(String command, byte[] input) {
         return run(command, input, 15);
     }
 
-    Result run(String command, byte[] input, int seconds) {
+    public Result run(String command, byte[] input, int seconds) {
         Session session = null;
         try {
             session = client.getSession(user, host);

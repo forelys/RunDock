@@ -1,12 +1,12 @@
-package dev.serink.rundock;
+package dev.serink.rundock.revision;
 
 import java.util.regex.Pattern;
 
 /** 只生成一行表达式，输入按语法逐个 token 消费，不能插入语句或函数调用。 */
-final class AllocationSource {
+public final class AllocationSource {
     private static final Pattern TOKEN = Pattern.compile("total|share|[0-9]|[()+*-]");
 
-    static String render(String expression) {
+    public static String render(String expression) {
         if (expression == null || expression.length() > 96) throw new IllegalArgumentException();
         var tokens = TOKEN.matcher(expression);
         boolean operand = true;

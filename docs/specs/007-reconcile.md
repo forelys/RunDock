@@ -10,7 +10,7 @@ mysql,docker 单实例部署。先落创建意图，再创建带项目、工作�
 
 启用 mysql,docker，独占测试库及同一个 Docker 守护进程。启动核对后每 30 秒重试未接管的记录。创建与核对由同一控制器串行化。只支持单控制器，不允许两个应用同时写同一库。创建意图预留 60 秒临时期限，确认创建成功后从就绪计空闲时间。丢失创建响应时保留原临时期限。重启时数据库时间戳精确至毫秒。
 
-在 [005 联合测试](005-execution-claim.md) 的连接环境下运行 `.\scripts\test-mysql.ps1 -WithDocker`。关注 [资源记录](../../src/main/java/dev/serink/rundock/ResourceJournal.java)、[替身测试](../../src/test/java/dev/serink/rundock/RecoveryTest.java) 和 [真实进程测试](../../src/test/java/dev/serink/rundock/DockerRecoveryTest.java)。
+在 [005 联合测试](005-execution-claim.md) 的连接环境下运行 `.\scripts\test-mysql.ps1 -WithDocker`。关注 [资源记录](../../src/main/java/dev/serink/rundock/workspace/ResourceJournal.java)、[替身测试](../../src/test/java/dev/serink/rundock/workspace/RecoveryTest.java) 和 [真实进程测试](../../src/test/java/dev/serink/rundock/workspace/DockerRecoveryTest.java)。
 
 ## 2026-12-27 证据
 
