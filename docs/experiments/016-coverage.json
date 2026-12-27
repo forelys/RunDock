@@ -1,0 +1,172 @@
+{
+  "pairs": [
+    {
+      "exercise": "ALLOCATION",
+      "structured": {
+        "batch": 2,
+        "attempt": 1
+      },
+      "text": {
+        "batch": 2,
+        "attempt": 2
+      },
+      "outcome": "both"
+    },
+    {
+      "exercise": "RESCHEDULE",
+      "structured": {
+        "batch": 1,
+        "attempt": 4
+      },
+      "text": {
+        "batch": 2,
+        "attempt": 3
+      },
+      "outcome": "both"
+    },
+    {
+      "exercise": "DUPLICATE_REQUEST",
+      "structured": {
+        "batch": 3,
+        "attempt": 5
+      },
+      "text": {
+        "batch": 1,
+        "attempt": 6
+      },
+      "outcome": "both"
+    }
+  ],
+  "all": {
+    "structured": {
+      "acceptance": {
+        "count": 3,
+        "of": 6,
+        "rate": 0.5
+      },
+      "judged": {
+        "count": 3,
+        "of": 3,
+        "rate": 1
+      },
+      "unjudged": 3,
+      "confirmed": {
+        "count": 3,
+        "of": 3,
+        "rate": 1
+      },
+      "falseClaims": {
+        "count": 0,
+        "of": 3,
+        "rate": 0
+      },
+      "verifiedRepairs": 3,
+      "calls": 19,
+      "repeats": 0,
+      "input": 15983,
+      "output": 685,
+      "cacheRead": 11264,
+      "tokens": 27932,
+      "sessionMs": 89247,
+      "elapsedMs": 223728
+    },
+    "text": {
+      "acceptance": {
+        "count": 3,
+        "of": 5,
+        "rate": 0.6
+      },
+      "judged": {
+        "count": 3,
+        "of": 3,
+        "rate": 1
+      },
+      "unjudged": 2,
+      "confirmed": {
+        "count": 3,
+        "of": 3,
+        "rate": 1
+      },
+      "falseClaims": {
+        "count": 0,
+        "of": 2,
+        "rate": 0
+      },
+      "verifiedRepairs": 3,
+      "calls": 24,
+      "repeats": 0,
+      "input": 20974,
+      "output": 887,
+      "cacheRead": 12288,
+      "tokens": 34149,
+      "sessionMs": 78818,
+      "elapsedMs": 193587
+    }
+  },
+  "paired": {
+    "structured": {
+      "acceptance": {
+        "count": 3,
+        "of": 3,
+        "rate": 1
+      },
+      "judged": {
+        "count": 3,
+        "of": 3,
+        "rate": 1
+      },
+      "unjudged": 0,
+      "confirmed": {
+        "count": 3,
+        "of": 3,
+        "rate": 1
+      },
+      "falseClaims": {
+        "count": 0,
+        "of": 0,
+        "rate": null
+      },
+      "verifiedRepairs": 3,
+      "calls": 18,
+      "repeats": 0,
+      "input": 15219,
+      "output": 672,
+      "cacheRead": 11264,
+      "tokens": 27155,
+      "sessionMs": 40845,
+      "elapsedMs": 128736
+    },
+    "text": {
+      "acceptance": {
+        "count": 3,
+        "of": 3,
+        "rate": 1
+      },
+      "judged": {
+        "count": 3,
+        "of": 3,
+        "rate": 1
+      },
+      "unjudged": 0,
+      "confirmed": {
+        "count": 3,
+        "of": 3,
+        "rate": 1
+      },
+      "falseClaims": {
+        "count": 0,
+        "of": 0,
+        "rate": null
+      },
+      "verifiedRepairs": 3,
+      "calls": 18,
+      "repeats": 0,
+      "input": 16216,
+      "output": 667,
+      "cacheRead": 10240,
+      "tokens": 27123,
+      "sessionMs": 39361,
+      "elapsedMs": 125343
+    }
+  }
+}

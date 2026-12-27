@@ -22,7 +22,7 @@ Pi + 百炼或 Ollama → 四个任务工具 → Spring Boot API
 
 联合模式需独占数据库且连接同一 Docker 守护进程。对于确认归属的过期或未决环境，启动时可能执行清理。旧数据库先核对 [009](docs/specs/009-versioned-edit.md) 和 [014](docs/specs/014-event-tasks.md) 的迁移说明。多轮工作区默认空闲 60 秒，最长 240 秒。运行中取消会销毁整个工作区，丢弃临时文件。
 
-**实验记录**　[事件题修复与独立验收](docs/specs/014-event-tasks.md) · [百炼接入与模块说明](docs/specs/015-bailian-modules.md) · [60 项复用与预热实验](docs/specs/008-reuse-benchmark.md) · [Pi 真实修复轨迹](docs/specs/010-pi.md) · [旧报告误判与追加核验](docs/specs/011-feedback.md)
+**实验记录**　[三题真实反馈对照](docs/specs/016-pairs.md) · [事件题修复与独立验收](docs/specs/014-event-tasks.md) · [百炼接入与模块说明](docs/specs/015-bailian-modules.md) · [60 项复用与预热实验](docs/specs/008-reuse-benchmark.md) · [Pi 真实修复轨迹](docs/specs/010-pi.md) · [旧报告误判与追加核验](docs/specs/011-feedback.md)
 
 在 Windows 安装 MySQL 并把 bin 加入 PATH 后，先运行 `mvn.cmd package` 缓存依赖，再用 PowerShell 7 运行 `.\scripts\test-mysql.ps1`。脚本新建独立临时库，退出时清理。默认演示使用 `.\scripts\demo-lifetime.ps1`，异步取消演示用 `.\scripts\demo-cancel.ps1`。
 

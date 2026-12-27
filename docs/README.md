@@ -4,6 +4,8 @@
 
 ## 当前进度
 
+- [016 三题配对](specs/016-pairs.md) 已完成。11 次启动，5 次模型请求中断，6 次独立通过。[配对汇总](experiments/016-coverage.json) 保留全部尝试与首次可判分两种口径。
+
 - [015 百炼与分包](specs/015-bailian-modules.md) 已接入百炼，复测 6 次工具调用，公开测试与新容器验收均通过。工作区、调度、版本和运行时已分包。[联调轨迹](experiments/015-bailian-repeat.json)
 - [013 并发梯度](specs/013-load.md) 真实 MySQL 与可控执行器完成 24 项，峰值 1、2、2。[012 混合容量](specs/012-capacity.md) 另测真实容器，联合打包 47 项通过，基准与 Pi 两项独立实测。013 在该次打包后定向通过。
 - [011 同事件回放](specs/011-feedback.md) 两种格式均出现旧报告误判。[010 真实 Pi](specs/010-pi.md) 两次分摊任务均通过独立验收。[009](specs/009-versioned-edit.md) 受控修改，[008](specs/008-reuse-benchmark.md) 预热实验。
@@ -11,9 +13,9 @@
 
 - [014 事件题](specs/014-event-tasks.md) 两题均完成真实修改、公开复测及全新容器验收。[三次百炼会话](experiments/014-event-trials.json) 含一次改期题请求失败。复用旧库前核对 exercise 列。
 
-## 下一步 · 三题反馈配对
+## 下一步 · 集中复盘
 
-进入 pi 目录运行 `npm.cmd test`，当前 11 项通过。按[评测方案](pi-evaluation.md)先固定模型、三题提示、重复次数和工具预算，再交替运行 structured 与 text。已有会话只用于链路验证。
+进入 pi 目录运行 `npm.cmd test`，当前 17 项通过。按 [016](specs/016-pairs.md) 的 --coverage 命令从已提交记录复算，不需要模型调用。配对链路达到本轮验收条件。复盘时结合 [011](specs/011-feedback.md) 区分旧报告误判、模型请求中断和独立验收失败。
 
 ## 按问题查找
 

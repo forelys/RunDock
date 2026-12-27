@@ -1,0 +1,196 @@
+{
+  "plan": [
+    {
+      "exercise": "ALLOCATION",
+      "format": "structured"
+    },
+    {
+      "exercise": "ALLOCATION",
+      "format": "text"
+    },
+    {
+      "exercise": "RESCHEDULE",
+      "format": "text"
+    },
+    {
+      "exercise": "RESCHEDULE",
+      "format": "structured"
+    },
+    {
+      "exercise": "DUPLICATE_REQUEST",
+      "format": "structured"
+    },
+    {
+      "exercise": "DUPLICATE_REQUEST",
+      "format": "text"
+    }
+  ],
+  "slots": [
+    5
+  ],
+  "trials": [
+    {
+      "attempt": 5,
+      "exercise": "DUPLICATE_REQUEST",
+      "format": "structured",
+      "started": "2026-12-27T04:29:48.106205300Z",
+      "ended": "2026-12-27T04:30:31.951677700Z",
+      "complete": true,
+      "elapsedMs": 43845,
+      "accepted": true,
+      "publicPass": true,
+      "provider": "bailian",
+      "model": "qwen3.8-flash",
+      "steps": [
+        {
+          "ms": 1886,
+          "name": "read_file",
+          "version": 0
+        },
+        {
+          "ms": 2938,
+          "name": "run_tests",
+          "version": 0,
+          "run": "run-1",
+          "state": "QUEUED",
+          "exitCode": null
+        },
+        {
+          "ms": 7054,
+          "name": "get_result",
+          "version": 0,
+          "run": "run-1",
+          "state": "FINISHED",
+          "exitCode": 0,
+          "passed": false
+        },
+        {
+          "ms": 9273,
+          "name": "apply_patch",
+          "version": 1,
+          "expression": "request_id not in seen"
+        },
+        {
+          "ms": 10244,
+          "name": "run_tests",
+          "version": 1,
+          "run": "run-2",
+          "state": "QUEUED",
+          "exitCode": null
+        },
+        {
+          "ms": 13990,
+          "name": "get_result",
+          "version": 1,
+          "run": "run-2",
+          "state": "FINISHED",
+          "exitCode": 0,
+          "passed": true
+        }
+      ],
+      "version": 1,
+      "verifiedRepair": true,
+      "stop": "stop",
+      "connections": [],
+      "ms": 14774,
+      "calls": 6,
+      "tokens": {
+        "input": 4636,
+        "output": 226,
+        "cacheRead": 4096,
+        "cacheWrite": 0,
+        "total": 8958
+      },
+      "runs": 2,
+      "claim": "PASS v1",
+      "confirmed": true,
+      "falseClaim": false,
+      "repeats": 0
+    }
+  ],
+  "pairs": [
+    {
+      "exercise": "ALLOCATION",
+      "attempts": [],
+      "outcome": "unjudged"
+    },
+    {
+      "exercise": "RESCHEDULE",
+      "attempts": [],
+      "outcome": "unjudged"
+    },
+    {
+      "exercise": "DUPLICATE_REQUEST",
+      "attempts": [
+        5
+      ],
+      "outcome": "unjudged"
+    }
+  ],
+  "groups": {
+    "structured": {
+      "acceptance": {
+        "count": 1,
+        "of": 1,
+        "rate": 1
+      },
+      "judged": {
+        "count": 1,
+        "of": 1,
+        "rate": 1
+      },
+      "unjudged": 0,
+      "confirmed": {
+        "count": 1,
+        "of": 1,
+        "rate": 1
+      },
+      "falseClaims": {
+        "count": 0,
+        "of": 0,
+        "rate": null
+      },
+      "verifiedRepairs": 1,
+      "calls": 6,
+      "repeats": 0,
+      "input": 4636,
+      "output": 226,
+      "cacheRead": 4096,
+      "tokens": 8958,
+      "sessionMs": 14774,
+      "elapsedMs": 43845
+    },
+    "text": {
+      "acceptance": {
+        "count": 0,
+        "of": 0,
+        "rate": null
+      },
+      "judged": {
+        "count": 0,
+        "of": 0,
+        "rate": null
+      },
+      "unjudged": 0,
+      "confirmed": {
+        "count": 0,
+        "of": 0,
+        "rate": null
+      },
+      "falseClaims": {
+        "count": 0,
+        "of": 0,
+        "rate": null
+      },
+      "verifiedRepairs": 0,
+      "calls": null,
+      "repeats": null,
+      "input": null,
+      "output": null,
+      "cacheRead": null,
+      "tokens": null,
+      "sessionMs": null,
+      "elapsedMs": null
+    }
+  }
+}

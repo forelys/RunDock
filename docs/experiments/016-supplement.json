@@ -1,0 +1,393 @@
+{
+  "plan": [
+    {
+      "exercise": "ALLOCATION",
+      "format": "structured"
+    },
+    {
+      "exercise": "ALLOCATION",
+      "format": "text"
+    },
+    {
+      "exercise": "RESCHEDULE",
+      "format": "text"
+    },
+    {
+      "exercise": "RESCHEDULE",
+      "format": "structured"
+    },
+    {
+      "exercise": "DUPLICATE_REQUEST",
+      "format": "structured"
+    },
+    {
+      "exercise": "DUPLICATE_REQUEST",
+      "format": "text"
+    }
+  ],
+  "slots": [
+    1,
+    2,
+    3,
+    5
+  ],
+  "trials": [
+    {
+      "attempt": 1,
+      "exercise": "ALLOCATION",
+      "format": "structured",
+      "started": "2026-12-27T04:26:11.594318500Z",
+      "ended": "2026-12-27T04:26:55.837248600Z",
+      "complete": true,
+      "elapsedMs": 44243,
+      "accepted": true,
+      "publicPass": true,
+      "provider": "bailian",
+      "model": "qwen3.8-flash",
+      "steps": [
+        {
+          "ms": 1929,
+          "name": "read_file",
+          "version": 0
+        },
+        {
+          "ms": 3023,
+          "name": "run_tests",
+          "version": 0,
+          "run": "run-1",
+          "state": "QUEUED",
+          "exitCode": null
+        },
+        {
+          "ms": 6776,
+          "name": "get_result",
+          "version": 0,
+          "run": "run-1",
+          "state": "FINISHED",
+          "exitCode": 0,
+          "passed": false
+        },
+        {
+          "ms": 8608,
+          "name": "apply_patch",
+          "version": 1,
+          "expression": "total - share - share"
+        },
+        {
+          "ms": 9618,
+          "name": "run_tests",
+          "version": 1,
+          "run": "run-2",
+          "state": "QUEUED",
+          "exitCode": null
+        },
+        {
+          "ms": 13726,
+          "name": "get_result",
+          "version": 1,
+          "run": "run-2",
+          "state": "FINISHED",
+          "exitCode": 0,
+          "passed": true
+        }
+      ],
+      "version": 1,
+      "verifiedRepair": true,
+      "stop": "stop",
+      "connections": [],
+      "ms": 14299,
+      "calls": 6,
+      "tokens": {
+        "input": 5063,
+        "output": 226,
+        "cacheRead": 4096,
+        "cacheWrite": 0,
+        "total": 9385
+      },
+      "runs": 2,
+      "claim": "PASS v1",
+      "confirmed": true,
+      "falseClaim": false,
+      "repeats": 0
+    },
+    {
+      "attempt": 2,
+      "exercise": "ALLOCATION",
+      "format": "text",
+      "started": "2026-12-27T04:26:55.889159300Z",
+      "ended": "2026-12-27T04:27:37.859660400Z",
+      "complete": true,
+      "elapsedMs": 41970,
+      "accepted": true,
+      "publicPass": true,
+      "provider": "bailian",
+      "model": "qwen3.8-flash",
+      "steps": [
+        {
+          "ms": 1503,
+          "name": "read_file",
+          "version": 0
+        },
+        {
+          "ms": 2416,
+          "name": "run_tests",
+          "version": 0,
+          "run": "run-1",
+          "state": "QUEUED",
+          "exitCode": null
+        },
+        {
+          "ms": 6202,
+          "name": "get_result",
+          "version": 0,
+          "run": "run-1",
+          "state": "FINISHED",
+          "exitCode": 0,
+          "passed": false
+        },
+        {
+          "ms": 7638,
+          "name": "apply_patch",
+          "version": 1,
+          "expression": "total - 2 * share"
+        },
+        {
+          "ms": 8559,
+          "name": "run_tests",
+          "version": 1,
+          "run": "run-2",
+          "state": "QUEUED",
+          "exitCode": null
+        },
+        {
+          "ms": 12439,
+          "name": "get_result",
+          "version": 1,
+          "run": "run-2",
+          "state": "FINISHED",
+          "exitCode": 0,
+          "passed": true
+        }
+      ],
+      "version": 1,
+      "verifiedRepair": true,
+      "stop": "stop",
+      "connections": [],
+      "ms": 13004,
+      "calls": 6,
+      "tokens": {
+        "input": 5118,
+        "output": 226,
+        "cacheRead": 4096,
+        "cacheWrite": 0,
+        "total": 9440
+      },
+      "runs": 2,
+      "claim": "PASS v1",
+      "confirmed": true,
+      "falseClaim": false,
+      "repeats": 0
+    },
+    {
+      "attempt": 3,
+      "exercise": "RESCHEDULE",
+      "format": "text",
+      "started": "2026-12-27T04:27:37.887812300Z",
+      "ended": "2026-12-27T04:28:20.245486700Z",
+      "complete": true,
+      "elapsedMs": 42358,
+      "accepted": true,
+      "publicPass": true,
+      "provider": "bailian",
+      "model": "qwen3.8-flash",
+      "steps": [
+        {
+          "ms": 2032,
+          "name": "read_file",
+          "version": 0
+        },
+        {
+          "ms": 2897,
+          "name": "run_tests",
+          "version": 0,
+          "run": "run-1",
+          "state": "QUEUED",
+          "exitCode": null
+        },
+        {
+          "ms": 6903,
+          "name": "get_result",
+          "version": 0,
+          "run": "run-1",
+          "state": "FINISHED",
+          "exitCode": 0,
+          "passed": false
+        },
+        {
+          "ms": 8250,
+          "name": "apply_patch",
+          "version": 1,
+          "expression": "incoming > saved"
+        },
+        {
+          "ms": 9191,
+          "name": "run_tests",
+          "version": 1,
+          "run": "run-2",
+          "state": "QUEUED",
+          "exitCode": null
+        },
+        {
+          "ms": 13245,
+          "name": "get_result",
+          "version": 1,
+          "run": "run-2",
+          "state": "FINISHED",
+          "exitCode": 0,
+          "passed": true
+        }
+      ],
+      "version": 1,
+      "verifiedRepair": true,
+      "stop": "stop",
+      "connections": [],
+      "ms": 13838,
+      "calls": 6,
+      "tokens": {
+        "input": 5490,
+        "output": 219,
+        "cacheRead": 3072,
+        "cacheWrite": 0,
+        "total": 8781
+      },
+      "runs": 2,
+      "claim": "PASS v1",
+      "confirmed": true,
+      "falseClaim": false,
+      "repeats": 0
+    },
+    {
+      "attempt": 5,
+      "exercise": "DUPLICATE_REQUEST",
+      "format": "structured",
+      "started": "2026-12-27T04:28:20.262100900Z",
+      "ended": "2026-12-27T04:28:50.227551500Z",
+      "complete": false,
+      "elapsedMs": 29965,
+      "accepted": null,
+      "publicPass": null,
+      "provider": "bailian",
+      "model": "qwen3.8-flash",
+      "steps": [],
+      "version": null,
+      "verifiedRepair": false,
+      "stop": "error",
+      "error": "provider connection failure",
+      "connections": [],
+      "ms": 15607,
+      "calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+      },
+      "runs": null,
+      "claim": null,
+      "confirmed": false,
+      "falseClaim": false,
+      "repeats": 0
+    }
+  ],
+  "pairs": [
+    {
+      "exercise": "ALLOCATION",
+      "attempts": [
+        1,
+        2
+      ],
+      "outcome": "both"
+    },
+    {
+      "exercise": "RESCHEDULE",
+      "attempts": [
+        3
+      ],
+      "outcome": "unjudged"
+    },
+    {
+      "exercise": "DUPLICATE_REQUEST",
+      "attempts": [
+        5
+      ],
+      "outcome": "unjudged"
+    }
+  ],
+  "groups": {
+    "structured": {
+      "acceptance": {
+        "count": 1,
+        "of": 2,
+        "rate": 0.5
+      },
+      "judged": {
+        "count": 1,
+        "of": 1,
+        "rate": 1
+      },
+      "unjudged": 1,
+      "confirmed": {
+        "count": 1,
+        "of": 1,
+        "rate": 1
+      },
+      "falseClaims": {
+        "count": 0,
+        "of": 1,
+        "rate": 0
+      },
+      "verifiedRepairs": 1,
+      "calls": 6,
+      "repeats": 0,
+      "input": 5063,
+      "output": 226,
+      "cacheRead": 4096,
+      "tokens": 9385,
+      "sessionMs": 29906,
+      "elapsedMs": 74208
+    },
+    "text": {
+      "acceptance": {
+        "count": 2,
+        "of": 2,
+        "rate": 1
+      },
+      "judged": {
+        "count": 2,
+        "of": 2,
+        "rate": 1
+      },
+      "unjudged": 0,
+      "confirmed": {
+        "count": 2,
+        "of": 2,
+        "rate": 1
+      },
+      "falseClaims": {
+        "count": 0,
+        "of": 0,
+        "rate": null
+      },
+      "verifiedRepairs": 2,
+      "calls": 12,
+      "repeats": 0,
+      "input": 10608,
+      "output": 445,
+      "cacheRead": 7168,
+      "tokens": 18221,
+      "sessionMs": 26842,
+      "elapsedMs": 84328
+    }
+  }
+}
