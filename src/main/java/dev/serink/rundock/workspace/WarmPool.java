@@ -72,6 +72,10 @@ final class WarmPool {
     }
 
     Slot claim(UUID id, Workspace.Mode mode, Exercise exercise) {
+        return claim(id,mode,exercise,null);
+    }
+
+    Slot claim(UUID id, Workspace.Mode mode, Exercise exercise, String owner) {
         if (!enabled()) return null;
         for (var slot : outstanding()) {
             if (!slot.phase.equals("STOCK") || slot.project != (exercise == Exercise.ORDER_PROJECT)
@@ -94,6 +98,7 @@ final class WarmPool {
                         VALUES(?,?,?,?,?,'CLAIMING',?,?)
                         """,id.toString(),slot.attempt.toString(),slot.cid,mode.name(),exercise.name(),
                         start.plusSeconds(60).toEpochMilli(),start.plusSeconds(240).toEpochMilli());
+                WorkspaceAccess.bind(db,id,owner);
                 return true;
             }));
             if (claimed) return slot;

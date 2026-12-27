@@ -17,11 +17,11 @@ public final class DockerTestRunner implements TestRunner {
     private static final String LABEL = "dev.serink.rundock.undefined.workspace=";
     private static final byte[] EMPTY = new byte[0];
     private final byte[] script;
-    private final SshCommand ssh;
+    private final DockerCommand commands;
     private final ObjectReader reader;
 
-    public DockerTestRunner(SshCommand ssh, ObjectMapper mapper) throws IOException {
-        this.ssh = ssh;
+    public DockerTestRunner(DockerCommand commands, ObjectMapper mapper) throws IOException {
+        this.commands = commands;
         reader = mapper.readerFor(Report.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
         script = new ClassPathResource("allocation.py").getContentAsByteArray();
     }
@@ -39,7 +39,7 @@ public final class DockerTestRunner implements TestRunner {
     }
 
     public boolean matchesWarm(UUID resource, UUID attempt, String cid, boolean project) {
-        var result = ssh.run("docker ps -a --no-trunc --format '{{.ID}} {{.State}} {{.Image}}'"
+        var result = commands.run("docker ps -a --no-trunc --format '{{.ID}} {{.State}} {{.Image}}'"
                 + filters(resource,attempt), EMPTY);
         if (result.code() != 0) throw new Unavailable("Cannot inspect warm container");
         return result.stdout().equals(cid + " running " + (project ? PROJECT : PYTHON));
@@ -54,7 +54,7 @@ public final class DockerTestRunner implements TestRunner {
     }
 
     private String createOwned(UUID id, UUID attempt, String image, int lifetime) {
-        var result = ssh.run("docker run -d --rm --pull=never --network none --read-only "
+        var result = commands.run("docker run -d --rm --pull=never --network none --read-only "
                 + "--user 65534:65534 --cap-drop ALL --security-opt=no-new-privileges "
                 + "--cpus 0.5 --memory 128m --pids-limit 32 "
                 + "--tmpfs /work:rw,noexec,nosuid,nodev,size=4m,mode=1777 "
@@ -84,7 +84,7 @@ public final class DockerTestRunner implements TestRunner {
 
     private Report runPython(String target, Scenario scenario, byte[] program) {
         if (!target.matches("[a-f0-9]{64}|rundock-[a-f0-9-]{36}")) throw new Unavailable("Invalid container id");
-        var result = ssh.run("docker exec -i " + target + " python -I -B - " + scenario.name(), program);
+        var result = commands.run("docker exec -i " + target + " python -I -B - " + scenario.name(), program);
         if (result.code() == 7 && scenario == Scenario.EXIT_7) throw new SampleExited();
         if (result.code() != 0 || scenario == Scenario.EXIT_7) throw new Unavailable("Docker execution failed");
         try {
@@ -116,7 +116,7 @@ public final class DockerTestRunner implements TestRunner {
     }
 
     public String locate(UUID id, UUID attempt) {
-        var result = ssh.run("docker ps -aq --no-trunc" + filters(id,attempt), EMPTY);
+        var result = commands.run("docker ps -aq --no-trunc" + filters(id,attempt), EMPTY);
         if (result.code() != 0 || !result.stdout().matches("(?:[a-f0-9]{64})?")) {
             throw new Unavailable("Cannot identify workspace container");
         }
@@ -129,7 +129,7 @@ public final class DockerTestRunner implements TestRunner {
 
     public boolean running(String cid) {
         if (!cid.matches("[a-f0-9]{64}")) throw new Unavailable("Invalid container id");
-        var result = ssh.run("docker inspect --format '{{.State.Running}}' " + cid, EMPTY);
+        var result = commands.run("docker inspect --format '{{.State.Running}}' " + cid, EMPTY);
         if (result.code() != 0) throw new Unavailable("Inspect failed");
         return result.stdout().equals("true");
     }
@@ -138,26 +138,26 @@ public final class DockerTestRunner implements TestRunner {
         String target = locate(id, attempt);
         if (target.isEmpty()) return;
         if (!target.equals(cid)) throw new Unavailable("Container identity changed");
-        ssh.run("docker rm -f " + target, EMPTY);
+        commands.run("docker rm -f " + target, EMPTY);
         if (!locate(id, attempt).isEmpty()) throw new Unavailable("Removal not confirmed");
     }
 
     public void stopOwned(String cid) {
         if (!cid.matches("[a-f0-9]{64}")) throw new Unavailable("Invalid container id");
-        ssh.run("docker kill " + cid, EMPTY);
+        commands.run("docker kill " + cid, EMPTY);
     }
 
     @Override
     public void requestStop(UUID id) {
         String target = container(id);
-        if (!target.isEmpty()) ssh.run("docker kill " + target, EMPTY);
+        if (!target.isEmpty()) commands.run("docker kill " + target, EMPTY);
     }
 
     @Override
     public void release(UUID id) {
         String target = container(id);
         if (target.isEmpty()) return;
-        ssh.run("docker rm -f " + target, EMPTY);
+        commands.run("docker rm -f " + target, EMPTY);
         if (exists(id)) throw new Unavailable("Container still exists");
     }
 }

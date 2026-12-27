@@ -57,3 +57,8 @@ CREATE TABLE IF NOT EXISTS rundock_warm (
     expires_ms BIGINT NOT NULL,
     INDEX warm_phase (phase,expires_ms)
 ) ENGINE=InnoDB DEFAULT CHARSET=ascii COLLATE=ascii_bin;
+
+CREATE TABLE IF NOT EXISTS rundock_owner (
+    workspace_id CHAR(36) PRIMARY KEY,
+    client_id VARCHAR(48) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=ascii COLLATE=ascii_bin;

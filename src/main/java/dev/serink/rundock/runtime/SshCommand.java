@@ -15,8 +15,8 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("docker")
-public final class SshCommand {
+@Profile("docker & !node")
+public final class SshCommand implements DockerCommand {
     public record Result(int code, String stdout) {}
 
     private final JSch client = new JSch();

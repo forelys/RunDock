@@ -20,6 +20,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.Component;
 
 import static dev.serink.rundock.workspace.Workspace.*;
@@ -42,13 +44,14 @@ final class ResourceJournal {
                 rows.stream().filter(r -> r.phase.equals("CREATING")).count(),
                 rows.stream().filter(r -> r.phase.equals("READY")).count(),
                 rows.stream().filter(r -> r.phase.equals("QUEUED")).count(),
-                rows.stream().filter(r -> r.phase.equals("RUNNING")).count(),
+                rows.stream().filter(r -> r.phase.equals("RUNNING") || r.phase.equals("JUDGING")).count(),
                 rows.stream().filter(r -> r.phase.equals("CLEANING")).count()
                         + warm.stream().filter(r -> r.phase().equals("DRAINING")).count(),
                 warm.stream().filter(r -> r.phase().equals("WARMING")).count(),
                 warm.stream().filter(r -> r.phase().equals("STOCK")).count(),
                 rows.stream().filter(r -> r.phase.equals("CLAIMING")).count());
     }
+    private final TransactionTemplate tx;
     private final WarmPool pool;
     private ScheduledExecutorService worker;
     private final JdbcTemplate db;
@@ -68,6 +71,7 @@ final class ResourceJournal {
         if (python < 0 || project < 0 || (long) python + project >= MAX_ENVIRONMENTS)
             throw new IllegalArgumentException("Warm targets must leave at least one cold slot");
         this.db = store.database();
+        this.tx = new TransactionTemplate(new DataSourceTransactionManager(db.getDataSource()));
         this.pool = new WarmPool(db,docker,clock,python,project);
         this.store = store;
         this.docker = docker;
@@ -111,18 +115,21 @@ final class ResourceJournal {
     private record Resource(UUID id, UUID physical, UUID attempt, String cid, Mode mode,
                             String phase, Instant expires, Instant maximum) {}
 
-    synchronized UUID intent(UUID id, Mode mode) { return intent(id, mode, Exercise.ALLOCATION); }
+    synchronized UUID intent(UUID id, Mode mode) { return intent(id, mode, Exercise.ALLOCATION, null, "CREATING"); }
 
-    private synchronized UUID intent(UUID id, Mode mode, Exercise exercise) {
+    private synchronized UUID intent(UUID id, Mode mode, Exercise exercise, String owner, String phase) {
         // 未确认删除的行始终占位，不依赖易漂移的内存加减计数。
         if (inventory().occupied() >= MAX_ENVIRONMENTS) throw new Full();
         UUID attempt = UUID.randomUUID();
         Instant start = clock.instant();
-        db.update("""
-                INSERT INTO rundock_workspace(workspace_id,attempt_id,mode_name,exercise,phase,expires_ms,maximum_ms)
-                VALUES(?,?,?,?,'CREATING',?,?)
-                """, id.toString(), attempt.toString(), mode.name(), exercise.name(), start.plusSeconds(60).toEpochMilli(),
-                start.plusSeconds(240).toEpochMilli());
+        tx.executeWithoutResult(status -> {
+            db.update("""
+                    INSERT INTO rundock_workspace(workspace_id,attempt_id,mode_name,exercise,phase,expires_ms,maximum_ms)
+                    VALUES(?,?,?,?,?,?,?)
+                    """,id.toString(),attempt.toString(),mode.name(),exercise.name(),phase,
+                    start.plusSeconds(60).toEpochMilli(),start.plusSeconds(240).toEpochMilli());
+            WorkspaceAccess.bind(db,id,owner);
+        });
         return attempt;
     }
 
@@ -131,12 +138,16 @@ final class ResourceJournal {
     }
 
     synchronized boolean create(Map<UUID, Workspace> active, UUID id, Mode mode, Exercise exercise) {
-        var hit = pool.claim(id,mode,exercise);
+        return create(active,id,mode,exercise,null);
+    }
+
+    synchronized boolean create(Map<UUID, Workspace> active, UUID id, Mode mode, Exercise exercise, String owner) {
+        var hit = pool.claim(id,mode,exercise,owner);
         String cid;
         if (hit != null) {
             cid = hit.cid();
         } else {
-            UUID attempt = intent(id,mode,exercise);
+            UUID attempt = intent(id,mode,exercise,owner,"CREATING");
             cid = exercise == Exercise.ORDER_PROJECT
                     ? docker.createProject(id,attempt) : docker.createOwned(id,attempt);
         }
@@ -144,6 +155,22 @@ final class ResourceJournal {
         Instant idle = clock.instant().plusSeconds(60);
         attach(active, row, cid, idle.isBefore(row.maximum) ? idle : row.maximum);
         return hit != null;
+    }
+
+    // Internal one-shot judge. JUDGING is never reattached as a user workspace after a crash.
+    synchronized TestRunner.ProjectResult judge(String program) {
+        UUID id = UUID.randomUUID();
+        UUID attempt = intent(id,Mode.ONCE,Exercise.ORDER_PROJECT,null,"JUDGING");
+        String cid = docker.createProject(id,attempt);
+        var row = outstanding().stream().filter(r -> r.id.equals(id)).findFirst().orElseThrow();
+        try {
+            save(row,cid,"JUDGING",null);
+            return docker.publicTest(cid,program).project();
+        } finally {
+            save(row,cid,"CLEANING",null);
+            docker.removeOwned(id,attempt,cid);
+            save(row,cid,"RELEASED",null);
+        }
     }
 
     private java.util.List<Resource> outstanding() {

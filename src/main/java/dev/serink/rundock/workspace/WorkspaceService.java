@@ -54,10 +54,12 @@ class WorkspaceService {
 
     Created create(Workspace.Mode mode) { return create(mode, Exercise.ALLOCATION); }
 
-    Created create(Workspace.Mode mode, Exercise exercise) {
+    Created create(Workspace.Mode mode, Exercise exercise) { return create(mode,exercise,null); }
+
+    Created create(Workspace.Mode mode, Exercise exercise, String owner) {
         if (exercise != Exercise.ALLOCATION && journal.isEmpty()) throw new Unsupported();
         UUID id = UUID.randomUUID();
-        if (journal.isPresent()) return new Created(id,journal.get().create(workspaces,id,mode,exercise));
+        if (journal.isPresent()) return new Created(id,journal.get().create(workspaces,id,mode,exercise,owner));
         workspaces.put(id, new Workspace(id,runner,mode,clock));
         return new Created(id,false);
     }

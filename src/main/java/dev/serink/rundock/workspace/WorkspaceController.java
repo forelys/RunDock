@@ -24,8 +24,9 @@ class WorkspaceController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     WorkspaceService.Created create(@RequestParam(defaultValue = "MULTI") Workspace.Mode mode,
-                                    @RequestParam(defaultValue = "ALLOCATION") Exercise exercise) {
-        return service.create(mode, exercise);
+                                    @RequestParam(defaultValue = "ALLOCATION") Exercise exercise,
+                                    @RequestAttribute(name="rundock.owner",required=false) String owner) {
+        return service.create(mode, exercise, owner);
     }
 
     @GetMapping("/{id}")
